@@ -107,6 +107,24 @@ describe("memória, tarefas e estado na página", { timeout: 240_000 }, () => {
     await pc.getByLabel("Procurar na memória").fill("");
   });
 
+  test("duas memórias que se contradizem aparecem juntas, e esquecer continua a pedir o PIN", async () => {
+    const clash = ["Vive em Braga", "Vive no Porto"];
+    for (const content of clash) await db.pool.query("insert into memory.facts (lineage_id, kind, content, dedupe_key, source_type, confidence) values (gen_random_uuid(), 'fact', $1::text, sha256(convert_to($1::text, 'UTF8')), 'user', 1)", [content]);
+    try {
+      await view(pc, "Tarefas");
+      await view(pc, "Memória");
+      const found = pc.getByRole("region", { name: "Contradições" });
+      await found.getByText("Vive em Braga").waitFor();
+      await found.getByText("Vive no Porto").waitFor();
+      await found.getByText("Dizem sítios diferentes para a mesma pessoa.").waitFor();
+      await pc.getByRole("region", { name: "Sobre você e a sua vida" }).locator("li", { hasText: "Vive em Braga" }).getByRole("button", { name: /^Esquecer/ }).click();
+      await pc.locator('input[name="pin"]').waitFor();
+      await pc.getByRole("button", { name: "Cancelar" }).click();
+    } finally {
+      await db.pool.query("delete from memory.facts where content = any($1)", [clash]);
+    }
+  });
+
   test("o mapa junta as memórias que falam do mesmo, e o que se escolhe nele pode corrigir-se", async () => {
     const extra = ["A irmã Beatriz vive em Lyon", "Vai a Lyon na Páscoa visitar a irmã", "Trocou os pneus do Clio em outubro", "O seguro do carro renova em julho", "Tem um gato preto chamado Faísca",
       "O Faísca é seguido na clínica de São Vicente", "O gato só come ração para esterilizados", "Bebe o café sem açúcar", "Dorme mal quando bebe café à tarde", "Está a treinar para a meia maratona do Porto"];
@@ -381,7 +399,7 @@ describe("memória, tarefas e estado na página", { timeout: 240_000 }, () => {
     assert.equal((await db.pool.query("select 1 from memory.tasks where title = 'Não devia'")).rowCount, 0);
     const guest = await pairClient(gw, { limited: true });
     try {
-      for (const method of ["astro.act", "astro.memory.list", "astro.tasks.list", "astro.long.list", "astro.agenda.list", "astro.agenda.calendar", "astro.home.get", "astro.home.camera", "astro.status.get", "astro.diary.get", "astro.pc.copy.set", "astro.data.export", "astro.data.erase"]) await assert.rejects(guest.request(method, {}), /scope|admin/, method);
+      for (const method of ["astro.act", "astro.memory.list", "astro.talks.list", "astro.tasks.list", "astro.long.list", "astro.agenda.list", "astro.agenda.calendar", "astro.home.get", "astro.home.camera", "astro.status.get", "astro.diary.get", "astro.pc.copy.set", "astro.data.export", "astro.data.erase"]) await assert.rejects(guest.request(method, {}), /scope|admin/, method);
     } finally {
       guest.close();
     }

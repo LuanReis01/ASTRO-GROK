@@ -30,11 +30,18 @@ describe("rever a conversa num OpenClaw real", { concurrency: true, timeout: 110
       });
       await guest.say("visita", "O dono da casa chama-se Zé");
       await app.say("familia", LINE);
-      assert.deepEqual((await db.pool.query("select message from memory.heard")).rows, [{ message: LINE }], "só conta o que o dono diz");
+      const heard = (await db.pool.query("select role, message from memory.heard order by id")).rows;
+      assert.equal(heard[0]?.role, "user");
+      assert.equal(heard[0]?.message, LINE);
+      assert.ok(heard.every((row) => row.role === "user" || row.role === "assistant"), "só conta o que o dono diz");
+      assert.ok(!heard.some((row) => String(row.message).includes("Zé")), "a visita não entra na revisão");
       await db.pool.query("update memory.heard set said_at = now() - interval '1 hour'");
       const fact = await eventually(gw, "guardar o facto", async () =>
         (await db.pool.query("select content, source_type from memory.facts")).rows[0]);
       assert.deepEqual(fact, { content: "A irmã chama-se Rita", source_type: "assistant" });
+      const summary = await eventually(gw, "guardar o resumo", async () =>
+        (await db.pool.query("select summary from memory.talks")).rows[0]?.summary as string | undefined);
+      assert.match(summary, /irmã|Rita|Braga/);
       assert.doesNotMatch(JSON.stringify(await app.request("sessions.list", { limit: 100 })), /revê/);
       await app.say("outra", "Como se chama a minha irmã?");
       assert.match(model.lastRequest(), /Memória do ASTRO.*A irmã chama-se Rita/s);

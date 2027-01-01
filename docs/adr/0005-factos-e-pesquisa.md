@@ -38,5 +38,5 @@ Em `TUNING`, a reordenação passou o facto certo para primeiro lugar em 27 das 
 - **O tempo na VM ainda não foi medido.** A pesquisa corre antes de cada resposta. Se for lenta demais, reduz-se o número de candidatos.
 - **Ainda falham 2 das 30 perguntas.** O agente ajuda ao guardar factos com palavras mais explícitas.
 - **A pesquisa devolve sempre os factos mais próximos**, mesmo que nenhum responda à pergunta.
-- **Factos contraditórios com textos diferentes não são detetados.** Quem chama tem de usar `correct`.
+- **Factos contraditórios com textos diferentes não eram detetados.** Desde o [ADR 70](0070-contradicoes-resumos-e-procura.md), os pares que a deteção local reconhece aparecem na página. Quem chama continua a usar `correct`.
 - **Esquecer não altera cópias de segurança já feitas.**

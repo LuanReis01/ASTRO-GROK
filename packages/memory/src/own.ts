@@ -6,7 +6,7 @@ import { transaction } from "./transaction.ts";
 /** O que é da pessoa: leva-se na exportação e apaga-se quando ela manda apagar tudo. Pela ordem em que se pode apagar. */
 export const HERS = [
   "project_notes", "projects", "tasks", "notices", "agenda", "home_routines", "weather_home", "watches", "mail_watch_told", "mail_watches",
-  "mail_triage", "event_briefs", "news_topics", "news_days", "researches", "programs", "procedures", "heard", "requests", "habit_offers", "diary", "facts",
+  "mail_triage", "event_briefs", "news_topics", "news_days", "researches", "programs", "procedures", "heard", "talks", "requests", "habit_offers", "diary", "facts",
 ] as const;
 /** O que faz o ASTRO funcionar e não diz nada dela, ou se volta a calcular. As melhorias são dele, menos as que a pessoa pediu. Um teste obriga cada tabela nova a estar numa das listas. */
 export const OURS = [

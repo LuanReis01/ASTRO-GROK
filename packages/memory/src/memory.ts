@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { contradictionsOf, type Clash } from "./contradict.ts";
 import { HYBRID_SEARCH, TEXT_SEARCH } from "./search.ts";
 import { transaction } from "./transaction.ts";
 
@@ -261,6 +262,12 @@ export class Memory {
     const { rows } = await this.#pool.query<Row & { total: number }>(
       "select *, count(*) over ()::int as total from memory.facts where superseded_at is null order by created_at desc, id limit $1", [limit]);
     return { facts: rows.map(toFact), more: Math.max(0, (rows[0]?.total ?? 0) - rows.length) };
+  }
+
+  /** Pares de factos ativos que não podem ser os dois verdade. Não corrige nem apaga nada. */
+  async contradictions(limit = 1000): Promise<Clash[]> {
+    const { facts } = await this.list(limit);
+    return contradictionsOf(facts.map((fact) => ({ ...fact, past: isPast(fact.validUntil) })));
   }
 
   /** Calcula os vetores em falta, por exemplo depois de mudar de modelo. Devolve quantos calculou. */

@@ -26,6 +26,10 @@ export interface Chat {
   readonly title: string;
   readonly time: number;
   readonly busy: boolean;
+  /** O resumo automático, quando a conversa já acabou. */
+  readonly summary?: string;
+  /** O trecho que a procura encontrou no que se disse. */
+  readonly snippet?: string;
 }
 
 /** O princípio de um pedido que a pessoa continuou depois de uma pausa, e o envio que o levou. */
@@ -354,7 +358,7 @@ export class Store {
         this.#connection.request<{ list: { sessions: SessionRow[] } }>("sessions.subscribe", LIST),
         this.#connection.request<ApprovalRecord[]>("plugin.approval.list", {}),
       ]);
-      const chats = listed(list.sessions);
+      const chats = await this.#withTalks(listed(list.sessions));
       this.#set({ link: { kind: "online" }, chats, approvals: approvals.map((record) => this.#watchApproval(record)) });
       void this.readPersonal();
       void this.readSafety();
@@ -390,7 +394,41 @@ export class Store {
 
   async #readChats(): Promise<void> {
     const list = await this.#connection.request<{ sessions: SessionRow[] }>("sessions.list", LIST).catch(() => undefined);
-    if (list) this.#set({ chats: listed(list.sessions) });
+    if (list) this.#set({ chats: await this.#withTalks(listed(list.sessions)) });
+  }
+
+  async #withTalks(chats: Chat[]): Promise<Chat[]> {
+    const listedTalks = await this.#connection.request<{ talks: Array<{ key: string; summary: string }> }>("astro.talks.list", {}).catch(() => undefined);
+    if (!listedTalks) return chats;
+    const summaries = new Map(listedTalks.talks.map(({ key, summary }) => [key, summary]));
+    return chats.map((chat) => {
+      const summary = summaries.get(chat.key);
+      return summary ? { ...chat, summary } : chat;
+    });
+  }
+
+  /** Procura no que se disse, não só no título. Sem resposta, a página fica com o título e o resumo. */
+  async searchTalks(query: string): Promise<Chat[]> {
+    const wanted = query.trim().slice(0, 4096);
+    if (!wanted) return [];
+    const found = await this.#connection.request<{
+      results: Array<{ sessionKey: string; snippet: string; timestamp: number }>;
+      sessions?: SessionRow[];
+    }>("sessions.search", {
+      query: wanted, limit: 25, scope: { excludeCron: true, excludeSubagents: true, excludeSystem: true },
+    }, 20_000).catch(() => undefined);
+    if (!found) return [];
+    const rows = new Map((found.sessions ?? []).map((row) => [row.key, row]));
+    const seen = new Set<string>();
+    const chats: Chat[] = [];
+    for (const hit of found.results) {
+      if (ASIDE.test(hit.sessionKey) || seen.has(hit.sessionKey)) continue;
+      seen.add(hit.sessionKey);
+      const known = this.#state.chats.find((chat) => chat.key === hit.sessionKey);
+      const row = rows.get(hit.sessionKey);
+      chats.push({ ...(known ?? (row ? toChat(row) : { key: hit.sessionKey, title: "Conversa", time: hit.timestamp, busy: false })), snippet: hit.snippet });
+    }
+    return chats;
   }
 
   async #readTail(): Promise<void> {

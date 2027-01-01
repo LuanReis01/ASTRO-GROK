@@ -58,10 +58,11 @@ svg .solid { fill: currentColor; }
 .brand { padding: .25rem .5rem .5rem; }
 .logo { display: block; width: 134px; height: 32px; }
 .chats .new { text-align: left; background: var(--raised); }
-.chats li button { width: 100%; display: flex; align-items: baseline; gap: .5rem; padding: .5rem; border-color: transparent; text-align: left; }
+.chats li button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .15rem .5rem; padding: .5rem; border-color: transparent; text-align: left; }
 .chats li button:hover { background: var(--raised); border-color: transparent; }
 .chats li button[aria-current] { background: var(--said); }
-.chats .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chats .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chats .snippet { grid-column: 1 / -1; color: var(--soft); font-size: .8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chats time, .chats .busy { color: var(--soft); font-size: .8125rem; white-space: nowrap; }
 .chats .busy { color: var(--ember); }
 .chats .quiet { padding: 0 .5rem; }
