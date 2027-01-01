@@ -294,6 +294,9 @@ describe("memória, tarefas e estado na página", { timeout: 240_000 }, () => {
     const card = (page: Page, name: string) => page.locator(".widget").and(page.getByRole("region", { name, exact: true }));
     assert.equal(await pc.getByRole("button", { name: "Hoje", exact: true }).count(), 0, "com os quadros à vista, a vista seria a mesma coisa");
     for (const name of ["Tempo", "Agenda", "Tarefas", "Avisos", "Temporizadores", "Casa", "Música"]) await card(pc, name).waitFor();
+    await pc.getByRole("group", { name: "Ilha no PC" }).getByLabel("Meu dia").check();
+    assert.equal(await pc.evaluate(() => localStorage.getItem("astro.ilha")), "day");
+    await pc.getByRole("group", { name: "Ilha no PC" }).getByLabel("Compacta").check();
     // Um título pode ser de outra pessoa: aparece tal e qual, sem virar página.
     await card(pc, "Agenda").getByText("Reunião <b>com</b> o contador").waitFor();
     await card(pc, "Agenda").getByText("hoje, o dia todo").waitFor();
