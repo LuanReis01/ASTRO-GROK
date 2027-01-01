@@ -337,6 +337,10 @@ ol.steps { margin: .5rem 0 0; padding-left: 1.4rem; }
 .map .kind { fill: var(--alarm); }
 .map .subject { fill: var(--ember); }
 .map.vault .note { fill: var(--ember); }
+.map.vault .fact { fill: var(--soft); }
+.graph-stage { overflow: hidden; touch-action: none; cursor: grab; }
+.graph-stage:active { cursor: grabbing; }
+.graph .choices { margin: .5rem 0; }
 .map .touch { fill: transparent; }
 .map text { fill: var(--ink); font-size: 11px; text-anchor: middle; paint-order: stroke; stroke: var(--ground); stroke-width: 3px; }
 .map .chosen circle:not(.touch) { stroke: var(--ink); stroke-width: 2; }

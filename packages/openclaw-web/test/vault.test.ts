@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findNote, matchesNote, MOST_ON_VAULT, nearNotes, noteHref, placeVault, withWikiLinks, type VaultNote } from "../app/vault.ts";
+import { findNote, matchesNote, MOST_ON_VAULT, nearNotes, noteHref, placeVault, placeWeb, withWikiLinks, type VaultNote } from "../app/vault.ts";
 
-const note = (path: string, links: readonly string[] = []): VaultNote => ({ path, name: path.replace(/\.md$/i, "").split("/").at(-1)!, at: 0, links });
+const note = (path: string, links: readonly string[] = [], words: readonly string[] = []): VaultNote => ({ path, name: path.replace(/\.md$/i, "").split("/").at(-1)!, at: 0, links, words });
 
 test("as notas ligadas ficam mais perto do que as outras", () => {
   const notes = Array.from({ length: 16 }, (_, n) => note(`N${n}.md`, n === 2 ? ["N13.md"] : n === 13 ? ["N2.md"] : []));
   const { dots } = placeVault(notes);
   const far = (a: string, b: string) => { const [one, two] = [a, b].map((id) => dots.find((dot) => dot.id === id)!); return Math.hypot(one!.x - two!.x, one!.y - two!.y); };
-  const others = notes.filter(({ path }) => path !== "N2.md" && path !== "N13.md").map(({ path }) => far("N2.md", path)).sort((a, b) => a - b);
-  assert.ok(far("N2.md", "N13.md") < others[Math.floor(others.length / 2)]!, `${far("N2.md", "N13.md")} ${others}`);
+  const others = notes.filter(({ path }) => path !== "N2.md" && path !== "N13.md").map(({ path }) => far("note:N2.md", `note:${path}`)).sort((a, b) => a - b);
+  assert.ok(far("note:N2.md", "note:N13.md") < others[Math.floor(others.length / 2)]!, `${far("note:N2.md", "note:N13.md")} ${others}`);
 });
 
 test("nenhum ponto fica em cima de outro nem fora do desenho, e o gráfico é sempre o mesmo", () => {
@@ -24,7 +24,7 @@ test("nenhum ponto fica em cima de outro nem fora do desenho, e o gráfico é se
 
 test("escolher uma nota acende as que lhe estão ligadas", () => {
   const map = placeVault([note("A.md", ["B.md"]), note("B.md"), note("C.md")]);
-  assert.deepEqual([...nearNotes(map, "A.md")].sort(), ["A.md", "B.md"]);
+  assert.deepEqual([...nearNotes(map, "note:A.md")].sort(), ["note:A.md", "note:B.md"]);
   assert.equal(nearNotes(map, "já apagada").size, 0);
 });
 
@@ -33,6 +33,22 @@ test("com muitas notas mostra as primeiras, e a procura ignora acentos", () => {
   assert.equal(placeVault(notes).dots.length, MOST_ON_VAULT);
   assert.ok(matchesNote(note("Férias.md"), "ferias"));
   assert.equal(matchesNote(note("Compras.md"), "ferias"), false);
+});
+
+test("uma memória liga-se à nota que fala do mesmo, e a outra memória do mesmo assunto", () => {
+  const map = placeWeb(
+    [note("Casa.md", [], ["obras", "zanzibar"]), note("Compras.md")],
+    [{ id: "m1", content: "Vive em Zanzibar" }, { id: "m2", content: "A irmã mora em Zanzibar" }, { id: "m3", content: "Gosta de chá" }],
+    [{ name: "Zanzibar", ids: ["m1", "m2"] }],
+  );
+  const linked = (a: string, b: string) => map.lines.some(([i, j]) => {
+    const ends = [map.dots[i]!.id, map.dots[j]!.id];
+    return ends.includes(a) && ends.includes(b);
+  });
+  assert.ok(linked("note:Casa.md", "fact:m1"));
+  assert.ok(linked("fact:m1", "fact:m2"));
+  assert.equal(linked("note:Compras.md", "fact:m3"), false);
+  assert.deepEqual([...nearNotes(map, "fact:m1")].sort(), ["fact:m1", "fact:m2", "note:Casa.md"]);
 });
 
 test("as ligações do Obsidian abrem a nota, e o código fica quieto", () => {

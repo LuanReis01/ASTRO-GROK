@@ -89,7 +89,10 @@ describe("exportar e apagar tudo, na página", { timeout: 240_000 }, () => {
     if (await page.getByRole("button", { name: "Lista de conversas" }).isVisible()) await page.getByRole("button", { name: "Lista de conversas" }).click();
     await page.getByRole("group", { name: "O que o ASTRO sabe" }).getByRole("button", { name: "Notas" }).click();
     await page.getByRole("heading", { name: "Notas", level: 1 }).waitFor();
-    await page.getByRole("img", { name: /Gráfico com 2 notas/ }).waitFor();
+    await page.getByRole("img", { name: /Gráfico com 2 notas e 1 memória/ }).waitFor();
+    await page.getByRole("button", { name: "Aproximar" }).click();
+    await page.getByRole("group", { name: "Memórias no gráfico" }).getByRole("button", { name: `Vive em ${WORD}` }).click();
+    await page.getByRole("article", { name: "Memória" }).getByText(`Vive em ${WORD}`).waitFor();
     await page.getByRole("group", { name: "Notas do cofre" }).getByRole("button", { name: "Casa", exact: true }).click();
     const casa = page.getByRole("article", { name: "Casa" });
     await casa.getByText(WORD).waitFor();

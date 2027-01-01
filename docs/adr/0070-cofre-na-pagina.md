@@ -8,10 +8,10 @@ O cofre do Obsidian já está na VM ([ADR 67](0067-cofre-do-obsidian.md)): procu
 
 ## Decisão
 
-- **Uma vista Notas**, na barra do painel, ao lado da Memória. Mostra o gráfico das notas e, ao escolher uma, o texto dela.
+- **Uma vista Notas**, na barra do painel, ao lado da Memória. Mostra o gráfico das notas e das memórias e, ao escolher um ponto, o texto dele.
 - **Só lê o que já está no cofre.** Não cria páginas de projeto, não edita e não traz um agente de notas. Escrever continua a ser pelo Obsidian ou pela conversa, com as regras de sempre.
 - **Dois métodos só da página do dono:** `astro.notes.vault` dá as notas e as ligações; `astro.notes.note` dá o texto de um caminho. Não passam pelo modelo. Um acesso limitado não os vê.
-- **O gráfico** usa as ligações `[[assim]]` e os ficheiros dos quadros. Mostra as 200 notas mudadas mais recentemente. Quem não vê o desenho tem as notas em botões.
+- **O gráfico** usa as ligações `[[assim]]`, os ficheiros dos quadros, os assuntos em comum das memórias, e as palavras que uma nota e uma memória partilham. Mostra as 200 notas mudadas mais recentemente e as 200 memórias mais recentes. Dá para andar e aproximar. Quem não vê o desenho tem as notas e as memórias em botões. Abrir um ponto só lê.
 - **A nota mostra-se como texto.** Uma ligação `[[outra]]` abre essa nota. Imagens e páginas de fora não se carregam, como no resto da página.
 - **A proteção das notas não muda.** O que está numa nota continua a ser informação. Ler na página não autoriza nada, e depois de o agente ler o cofre, mudar outra coisa continua a perguntar.
 

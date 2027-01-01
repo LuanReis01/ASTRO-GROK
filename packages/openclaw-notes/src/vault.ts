@@ -27,6 +27,12 @@ export interface Found { readonly path: string; readonly at: number; readonly wh
 interface Known { readonly by: string; readonly knows: readonly string[] }
 
 const idOf = (path: string) => createHash("sha256").update(path).digest("hex").slice(0, 32);
+/** Palavras com que uma nota se pode ligar a uma memória. Sem o texto inteiro, para o gráfico caber na página. */
+const wordsOf = (name: string, text: string): string[] => {
+  const found = new Set<string>();
+  for (const [word] of `${name} ${text}`.matchAll(/\p{L}[\p{L}\d]{3,}/gu)) found.add(fold(word));
+  return [...found].sort().slice(0, 40);
+};
 const missing = (error: unknown): undefined => {
   const { code } = error as NodeJS.ErrnoException;
   if (code === "ENOENT" || code === "ENOTDIR") return undefined;
@@ -100,7 +106,7 @@ export class Vault {
    * O gráfico do cofre, para a página. As mais recentes primeiro, até `most`.
    * Só lê: não marca a conversa como tendo visto conteúdo de fora.
    */
-  async graph(most = 200): Promise<{ notes: Array<{ path: string; name: string; at: number; links: string[] }>; more: number; total: number }> {
+  async graph(most = 200): Promise<{ notes: Array<{ path: string; name: string; at: number; links: string[]; words: string[] }>; more: number; total: number }> {
     const all = (await this.notes()).sort((a, b) => b.at - a.at || (a.path < b.path ? -1 : 1));
     const shown = all.slice(0, most);
     const paths = all.map((one) => one.path);
@@ -108,8 +114,9 @@ export class Vault {
     const onGraph = new Set(shown.map((one) => one.path));
     const notes = [];
     for (const entry of shown) {
-      const links = linksFrom(await this.#text(entry), entry.path, names, paths).found.filter((path) => onGraph.has(path));
-      notes.push({ path: entry.path, name: titleOf(entry.path), at: entry.at, links });
+      const text = await this.#text(entry);
+      const links = linksFrom(text, entry.path, names, paths).found.filter((path) => onGraph.has(path));
+      notes.push({ path: entry.path, name: titleOf(entry.path), at: entry.at, links, words: wordsOf(titleOf(entry.path), text) });
     }
     return { notes, more: Math.max(0, all.length - shown.length), total: all.length };
   }

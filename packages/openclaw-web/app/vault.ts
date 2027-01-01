@@ -3,15 +3,17 @@
 /** Mais do que isto não se lê, e demora a arrumar num telemóvel. */
 export const MOST_ON_VAULT = 200;
 
-export interface VaultNote { readonly path: string; readonly name: string; readonly at: number; readonly links: readonly string[] }
+export interface VaultNote { readonly path: string; readonly name: string; readonly at: number; readonly links: readonly string[]; readonly words?: readonly string[] }
 export interface VaultGraph { readonly notes: readonly VaultNote[]; readonly more: number; readonly total: number }
+export interface WebFact { readonly id: string; readonly content: string }
+export interface WebSubject { readonly name: string; readonly ids: readonly string[] }
 export interface OpenNote {
   readonly path: string; readonly name: string; readonly at: number; readonly kind: "note" | "canvas" | "base";
   readonly text: string; readonly tooBig?: true; readonly more?: true;
   readonly links: readonly string[]; readonly missing: readonly string[]; readonly linked_from: readonly string[];
 }
 
-export interface Dot { readonly id: string; readonly name: string; readonly x: number; readonly y: number }
+export interface Dot { readonly id: string; readonly name: string; readonly what: "note" | "fact"; readonly x: number; readonly y: number }
 export interface NoteMap { readonly dots: readonly Dot[]; readonly lines: ReadonlyArray<readonly [number, number]>; readonly size: number }
 
 const TURNS = 220;
@@ -59,30 +61,64 @@ export function noteHref(href: string | undefined): string | undefined {
   try { return decodeURIComponent(href.slice("#nota/".length)); } catch { return undefined; }
 }
 
-/** Cada nota é um ponto, e cada ligação uma linha. O mesmo cofre dá sempre o mesmo gráfico. */
-export function placeVault(notes: readonly VaultNote[]): NoteMap {
-  const shown = notes.slice(0, MOST_ON_VAULT);
-  const at = new Map(shown.map((note, i) => [note.path, i]));
+const wordsIn = (text: string): Set<string> => {
+  const found = new Set<string>();
+  for (const [word] of text.matchAll(/\p{L}[\p{L}\d]{3,}/gu)) found.add(fold(word));
+  return found;
+};
+const short = (text: string) => text.length > 28 ? `${text.slice(0, 27)}…` : text;
+const noteWords = (note: VaultNote) => new Set([...(note.words ?? []), ...wordsIn(note.name)]);
+
+/** As notas e as memórias como pontos, com as ligações que já existem entre elas. O mesmo conteúdo dá sempre o mesmo gráfico. */
+export function placeWeb(notes: readonly VaultNote[], facts: readonly WebFact[] = [], subjects: readonly WebSubject[] = []): NoteMap {
+  const shownNotes = notes.slice(0, MOST_ON_VAULT);
+  const shownFacts = facts.slice(0, MOST_ON_VAULT);
+  const nodes: Array<Omit<Dot, "x" | "y">> = [
+    ...shownNotes.map((note) => ({ id: `note:${note.path}`, name: note.name, what: "note" as const })),
+    ...shownFacts.map((fact) => ({ id: `fact:${fact.id}`, name: short(fact.content), what: "fact" as const })),
+  ];
+  const at = new Map(nodes.map((node, i) => [node.id, i]));
   const lines: Array<readonly [number, number]> = [];
   const seen = new Set<string>();
-  for (const note of shown) {
-    for (const link of note.links) {
-      const to = at.get(link);
-      if (to === undefined) continue;
-      const id = note.path < link ? `${note.path}\0${link}` : `${link}\0${note.path}`;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      lines.push([at.get(note.path)!, to]);
+  const join = (a: string, b: string) => {
+    const from = at.get(a), to = at.get(b);
+    if (from === undefined || to === undefined || from === to) return;
+    const id = from < to ? `${from}\0${to}` : `${to}\0${from}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    lines.push([from, to]);
+  };
+  for (const note of shownNotes) for (const link of note.links) join(`note:${note.path}`, `note:${link}`);
+  for (const { ids } of subjects) {
+    const mine = ids.filter((id) => at.has(`fact:${id}`));
+    for (let i = 0; i < mine.length; i++) for (let j = i + 1; j < mine.length; j++) join(`fact:${mine[i]}`, `fact:${mine[j]}`);
+  }
+  const factWords = shownFacts.map((fact) => ({ id: fact.id, words: wordsIn(fact.content), text: fold(fact.content) }));
+  for (const note of shownNotes) {
+    const words = noteWords(note);
+    const title = fold(note.name);
+    for (const fact of factWords) {
+      if (title.length >= 3 && fact.text.includes(title)) { join(`note:${note.path}`, `fact:${fact.id}`); continue; }
+      if ([...words].some((word) => word.length >= 5 && fact.words.has(word))) join(`note:${note.path}`, `fact:${fact.id}`);
     }
   }
-  const x = shown.map((_, i) => Math.cos(i * GOLDEN) * 18 * Math.sqrt(i + 1));
-  const y = shown.map((_, i) => Math.sin(i * GOLDEN) * 18 * Math.sqrt(i + 1));
+  return layout(nodes, lines);
+}
+
+/** Cada nota é um ponto, e cada ligação uma linha. O mesmo cofre dá sempre o mesmo gráfico. */
+export function placeVault(notes: readonly VaultNote[]): NoteMap {
+  return placeWeb(notes);
+}
+
+function layout(nodes: ReadonlyArray<Omit<Dot, "x" | "y">>, lines: ReadonlyArray<readonly [number, number]>): NoteMap {
+  const x = nodes.map((_, i) => Math.cos(i * GOLDEN) * 18 * Math.sqrt(i + 1));
+  const y = nodes.map((_, i) => Math.sin(i * GOLDEN) * 18 * Math.sqrt(i + 1));
   for (let turn = 0; turn < TURNS; turn++) {
-    const dx = shown.map(() => 0), dy = shown.map(() => 0);
+    const dx = nodes.map(() => 0), dy = nodes.map(() => 0);
     const pull = (a: number, b: number, force: number, gapX: number, gapY: number) => {
       dx[a]! += gapX * force; dy[a]! += gapY * force; dx[b]! -= gapX * force; dy[b]! -= gapY * force;
     };
-    for (let a = 0; a < shown.length; a++) for (let b = a + 1; b < shown.length; b++) {
+    for (let a = 0; a < nodes.length; a++) for (let b = a + 1; b < nodes.length; b++) {
       const gapX = x[a]! - x[b]!, gapY = y[a]! - y[b]!;
       pull(a, b, 900 / (gapX * gapX + gapY * gapY + 1), gapX / 10, gapY / 10);
     }
@@ -91,7 +127,7 @@ export function placeVault(notes: readonly VaultNote[]): NoteMap {
       pull(a, b, -0.12 * (far - LENGTH) / far, gapX, gapY);
     }
     const most = 14 * (1 - turn / TURNS);
-    for (let i = 0; i < shown.length; i++) {
+    for (let i = 0; i < nodes.length; i++) {
       dx[i]! -= x[i]! * 0.012; dy[i]! -= y[i]! * 0.012;
       const far = Math.hypot(dx[i]!, dy[i]!) + 1e-9, step = Math.min(far, most) / far;
       x[i]! += dx[i]! * step; y[i]! += dy[i]! * step;
@@ -99,17 +135,18 @@ export function placeVault(notes: readonly VaultNote[]): NoteMap {
   }
   const round = (value: number) => Math.round(value * 10) / 10;
   return {
-    dots: shown.map((note, i) => ({ id: note.path, name: note.name, x: round(x[i]!), y: round(y[i]!) })),
+    dots: nodes.map((node, i) => ({ ...node, x: round(x[i]!), y: round(y[i]!) })),
     lines,
     size: Math.ceil(Math.max(60, ...x.map(Math.abs), ...y.map(Math.abs), 0)) + 30,
   };
 }
 
-/** A nota escolhida e as que lhe estão ligadas. */
+/** O ponto escolhido e os que lhe estão ligados. */
 export function nearNotes({ dots, lines }: NoteMap, id: string): ReadonlySet<string> {
-  const mine = dots.findIndex((dot) => dot.id === id);
+  const mine = dots.findIndex((dot) => dot.id === id || dot.id === `note:${id}`);
   if (mine < 0) return new Set();
-  return new Set([id, ...lines.filter((ends) => ends.includes(mine)).map(([a, b]) => dots[a === mine ? b : a]!.id)]);
+  const chosen = dots[mine]!.id;
+  return new Set([chosen, ...lines.filter((ends) => ends.includes(mine)).map(([a, b]) => dots[a === mine ? b : a]!.id)]);
 }
 
 export const matchesNote = (note: VaultNote, wanted: string): boolean => {

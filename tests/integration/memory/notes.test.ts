@@ -61,6 +61,7 @@ describe("o cofre do Obsidian num OpenClaw real", { timeout: 120_000 }, () => {
     const vault = await app.request("astro.notes.vault", {}) as { notes: Array<{ path: string; links: string[] }>; total: number };
     assert.equal(vault.total, 1);
     assert.equal(vault.notes[0]?.path, "Compras.md");
+    assert.ok((vault.notes[0] as { words?: string[] }).words?.includes("leite"));
     const opened = await app.request("astro.notes.note", { path: "Compras.md" }) as { text: string; name: string };
     assert.equal(opened.name, "Compras");
     assert.equal(opened.text, "- leite\n");
