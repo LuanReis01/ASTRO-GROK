@@ -149,6 +149,32 @@ test("mudar o nome nunca tapa outra nota, nem a perde se não a conseguir escrev
   assert.equal((await vault.move("Cafe.md", "CAFE")).path, "CAFE.md");
 });
 
+test("o gráfico junta as notas pelas ligações, e abrir uma mostra o texto", async () => {
+  await vault.create("Compras", "- leite\n");
+  await vault.create("Casa/Ideias", "Pintar a sala. Ver [[Compras]] e [[Outra]]");
+  await vault.create("Quadro.canvas", JSON.stringify({ nodes: [{ id: "1", type: "file", file: "Compras.md", x: 0, y: 0, width: 1, height: 1 }], edges: [] }));
+  const graph = await vault.graph();
+  assert.equal(graph.total, 3);
+  assert.equal(graph.more, 0);
+  const ideias = graph.notes.find(({ path }) => path === "Casa/Ideias.md")!;
+  assert.deepEqual(ideias.links, ["Compras.md"]);
+  assert.deepEqual(graph.notes.find(({ path }) => path === "Quadro.canvas")!.links, ["Compras.md"]);
+  const note = await vault.open("Casa/Ideias.md");
+  assert.equal(note.name, "Ideias");
+  assert.match(note.text, /Pintar a sala/);
+  assert.deepEqual(note.links, ["Compras.md"]);
+  assert.deepEqual(note.missing, ["Outra"]);
+  assert.deepEqual(note.linked_from.sort(), []);
+  assert.deepEqual((await vault.open("Compras.md")).linked_from.sort(), ["Casa/Ideias.md", "Quadro.canvas"]);
+  await assert.rejects(vault.open("../fora.md"), /não é do cofre/);
+  await assert.rejects(vault.open(".obsidian/app.md"), /não é do cofre/);
+  await assert.rejects(vault.open("Nao existe.md"), /já não existe/);
+  const capped = await vault.graph(1);
+  assert.equal(capped.notes.length, 1);
+  assert.equal(capped.more, 2);
+  assert.equal(capped.total, 3);
+});
+
 test("um aparelho desligado a meio de um envio já não escreve", async () => {
   await assert.rejects(vault.receive("a.md", Buffer.from("x"), "pc", () => false), /já não está ligado/);
   assert.equal(await vault.stat("a.md"), undefined);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { HomeView } from "./HomeView.tsx";
 import { MemoryView } from "./MemoryView.tsx";
+import { NotesView } from "./NotesView.tsx";
 import { StatusView } from "./StatusView.tsx";
 import type { State, Store } from "./store.ts";
 import { TasksView } from "./TasksView.tsx";
@@ -9,6 +10,7 @@ import { Today } from "./Today.tsx";
 export const VIEWS = [
   { id: "today", name: "Hoje", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", show: Today },
   { id: "memory", name: "Memória", icon: "M6 4h12v16l-6-4-6 4z", show: MemoryView },
+  { id: "notes", name: "Notas", icon: "M7 3h7l5 5v13H7zM14 3v5h5M9 13h6M9 17h6", show: NotesView },
   { id: "tasks", name: "Tarefas", icon: "M4 7l2 2 3-4M4 16l2 2 3-4M13 7h7M13 16h7", show: TasksView },
   { id: "home", name: "Dispositivos", icon: "M4 11l8-7 8 7v9H4zM10 20v-6h4v6", show: HomeView },
   { id: "status", name: "Estado", icon: "M3 12h4l3-7 4 14 3-7h4", show: StatusView },

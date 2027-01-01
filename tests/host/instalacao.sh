@@ -425,7 +425,21 @@ casa_falsa=$aqui/casa-falsa
 [[ -d $casa_falsa ]] || casa_falsa=$aqui/../casa-falsa
 casa_pedidos=/var/lib/astro-casa/pedidos.jsonl
 casa_por_ligar() {
-  astro estado | grep -F "sudo astro casa luz" && ! command -v podman && falha_com "não está ligada" astro casa testar
+  # O Podman pode já estar na máquina. Sem ligar a casa, o ASTRO não a instala.
+  astro estado | grep -F "sudo astro casa luz" || return 1
+  [[ ! -e /etc/astro/casa.env && ! -e /etc/astro/casa-admin.env && ! -e /etc/astro/casa-servico.env && ! -e /var/lib/astro-casa ]] || {
+    echo "a casa deixou ficheiros sem estar ligada"
+    return 1
+  }
+  ! getent passwd astro-casa >/dev/null || { echo "o utilizador da casa foi criado"; return 1; }
+  ! systemctl is-enabled --quiet astro-casa || { echo "o serviço da casa ficou ligado"; return 1; }
+  if command -v podman >/dev/null; then
+    ! podman inspect astro-casa >/dev/null 2>&1 || { echo "o contentor da casa existe"; return 1; }
+    local imagem
+    imagem=$(sed -n 's/^CASA_IMAGEM=//p' /opt/astro/host/versoes.env)
+    [[ -n $imagem ]] && ! podman image exists "$imagem" || { echo "a imagem da casa foi descarregada"; return 1; }
+  fi
+  falha_com "não está ligada" astro casa testar
 }
 teste "casa: sem a ligar, não instala nada" casa_por_ligar
 casa_ligar() {

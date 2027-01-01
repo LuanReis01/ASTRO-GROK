@@ -34,6 +34,7 @@
 | Ler a memória no PC | Na página, **Memória**, **Ligar a cópia no PC**. Aparece a pasta `Memória do ASTRO` na tua pasta de utilizador. No Obsidian: **Abrir pasta como cofre**, e o gráfico mostra as memórias ligadas por assunto |
 | Preparar o PC com uma frase | "Cria o modo trabalho: abre o Word à esquerda e o Chrome à direita, e põe o volume a 20." Autoriza-se uma vez, com o PC ligado. Depois basta "ASTRO, modo trabalho" |
 | Ver o que se liga a quê na memória | Na página, **Memória**, **Mapa**. Tocar num ponto mostra as memórias ligadas a ele |
+| Ver o cofre das notas | Na página, **Conversas**, **Notas**. O gráfico junta as notas e as memórias ligadas; tocar num ponto abre o texto. Dá para arrastar e aproximar. Para ligar o Obsidian do PC ou do iPhone: **Memória**, **Notas no Obsidian** |
 | Levar ou apagar tudo | Na página, **Memória**, no fim: **Exportar tudo** e **Apagar tudo…** (pede o PIN) |
 | Usar a lista de tarefas | "Põe na lista comprar tinta", "o que tenho para fazer?", "já comprei a tinta". As de hoje entram no resumo da manhã. Para tocar a uma hora certa, pedir um lembrete |
 | Ligar o Google Calendar e o Gmail | Seguir [este guia](../../infra/google/ligar.md), uma vez |

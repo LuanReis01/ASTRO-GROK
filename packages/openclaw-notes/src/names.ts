@@ -9,6 +9,8 @@ export const isNote = (path: string): boolean => NOTE.test(path);
 export const isMarkdown = (path: string): boolean => /\.md$/i.test(path);
 export const bare = (path: string): string => path.replace(/\.md$/i, "");
 export const baseOf = (path: string): string => posix.basename(path);
+/** O nome que se lê no gráfico e no título, sem a extensão do Obsidian. */
+export const titleOf = (path: string): string => baseOf(path).replace(NOTE, "");
 
 const RESERVED = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
 
