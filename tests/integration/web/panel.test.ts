@@ -383,9 +383,12 @@ describe("memória, tarefas e estado na página", { timeout: 240_000 }, () => {
     await app.request("astro.safety.stop", {});
     assert.equal((await act("astro_tasks", { action: "add", tasks: [{ title: "Não devia" }] })).reason, "stopped");
     assert.equal((await db.pool.query("select 1 from memory.tasks where title = 'Não devia'")).rowCount, 0);
+    await app.request("astro.weather.get", {});
+    await app.request("astro.news.get", {});
+    await app.request("astro.pc.playing.get", {});
     const guest = await pairClient(gw, { limited: true });
     try {
-      for (const method of ["astro.act", "astro.memory.list", "astro.tasks.list", "astro.long.list", "astro.agenda.list", "astro.agenda.calendar", "astro.home.get", "astro.home.camera", "astro.status.get", "astro.diary.get", "astro.pc.copy.set", "astro.data.export", "astro.data.erase"]) await assert.rejects(guest.request(method, {}), /scope|admin/, method);
+      for (const method of ["astro.act", "astro.memory.list", "astro.tasks.list", "astro.long.list", "astro.agenda.list", "astro.agenda.calendar", "astro.home.get", "astro.home.camera", "astro.status.get", "astro.diary.get", "astro.pc.copy.set", "astro.data.export", "astro.data.erase", "astro.weather.get", "astro.news.get", "astro.pc.playing.get"]) await assert.rejects(guest.request(method, {}), /scope|admin/, method);
     } finally {
       guest.close();
     }
