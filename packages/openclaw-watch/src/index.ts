@@ -13,7 +13,7 @@ import { homeIn, homeSaid, weatherReply, type WeatherAsk } from "./direct.ts";
 import { asksDiary, Diary, diaryReply } from "./diary.ts";
 import { createGuard } from "./guard.ts";
 import { countryOf, inCountry, newsAsk, searchAsk, searchLines } from "./asks.ts";
-import { HEADLINES, newsBody, newsMention, newsTitles, newsUrl, SOURCES } from "./feed.ts";
+import { HEADLINES, newsBody, newsMention, newsTitles, newsUrl, readFeed, SOURCES } from "./feed.ts";
 import { asksReport, mayAskHealth, newsIn, problemsIn, readChecked, report, reportedBefore, statusOf, ToldFile } from "./health.ts";
 import { HomeStore } from "./home.ts";
 import { News, newsNow, readNews } from "./news.ts";
@@ -23,7 +23,7 @@ import { isAway, readSpot, Spots, tellWhere } from "./where.ts";
 import { asksRate, createRates, currencyAsk, currencyReply, moneyOf } from "./currency.ts";
 import { createCurrencyTool, createNewsTool, createWatchTool, createWeatherTool, CURRENCY, NEWS, TOOLS, WEATHER } from "./tools.ts";
 import { isMet, newsOf, Watches, type Watch } from "./watches.ts";
-import { describe, mayAskWeather, readForecast, type Forecast, warningIn, type Get } from "./weather.ts";
+import { describe, mayAskWeather, pageWeather, readForecast, type Forecast, warningIn, type Get } from "./weather.ts";
 
 const WATCH_TICK_MS = 30_000;
 const NEWS_TICK_MS = 10_000;
@@ -150,6 +150,43 @@ export default definePluginEntry({
 
     // Para a página do dono.
     api.registerGatewayMethod("astro.status.get", ({ respond }) => respond(true, statusOf(readChecked(healthFile), signs())), { scope: "operator.admin" });
+
+    // O tempo já lido, ou uma leitura se a da cidade faltar. Não passa pelo modelo.
+    api.registerGatewayMethod("astro.weather.get", async ({ respond }) => {
+      const place = await home.get().catch((error: unknown) => { warn(String(error)); return undefined; });
+      let forecast = freshWeather() ?? (lastForecast && Date.now() - lastForecast.readAt < FRESH_WEATHER_MS ? lastForecast : undefined);
+      if (!forecast && place) {
+        try {
+          forecast = await readForecast(get, place, Date.now(), AbortSignal.timeout(FETCH_MS));
+          keepWeather(forecast);
+          lastForecast = forecast;
+        } catch (error) {
+          warn(`previsão do tempo: ${String(error)}`);
+        }
+      }
+      respond(true, forecast ? pageWeather(forecast) : { place: place?.name.split(",")[0] ?? null });
+    }, { scope: "operator.admin" });
+
+    // As notícias já lidas. Não se volta a pedir o Google só para o painel, e os títulos não vão ao modelo por aqui.
+    api.registerGatewayMethod("astro.news.get", async ({ respond }) => {
+      const topics = await news.topics().catch((error: unknown) => { warn(String(error)); return []; });
+      const saved = await news.today().catch((error: unknown) => { warn(String(error)); return undefined; });
+      const items = saved ?? topics.flatMap(({ topic, url }) => {
+        const kept = feeds.get(url ?? newsUrl(topic));
+        if (!kept) return [];
+        try { return [{ topic, stories: readFeed(kept.text).slice(0, 3) }]; } catch { return []; }
+      });
+      if (!items.length) {
+        const headlines = feeds.get(HEADLINES);
+        if (headlines) {
+          try { items.push({ topic: "principais do dia", stories: readFeed(headlines.text).slice(0, 5) }); } catch { /* Sem títulos. */ }
+        }
+      }
+      respond(true, {
+        topics: topics.map(({ topic }) => topic),
+        items: items.map(({ topic, stories }) => ({ topic, stories: stories.map(({ title, source }) => ({ title, ...(source && { source }) })) })),
+      });
+    }, { scope: "operator.admin" });
 
     // Responde sem o modelo: também serve para saber porque é que ele não responde.
     api.on("before_agent_reply", ({ cleanedBody }) => (

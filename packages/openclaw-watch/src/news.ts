@@ -86,6 +86,14 @@ export class News {
 
   async posted(day: string): Promise<void> { await this.#pool.query("update memory.news_days set posted_at = now() where day = $1", [day]); }
 
+  /** As de hoje, já lidas, sem as marcar como ditas. Para o painel. */
+  async today(now = new Date()): Promise<TopicNews[] | undefined> {
+    return (await this.#pool.query<{ items: TopicNews[] }>(
+      `select items from memory.news_days
+       where day = ($2::timestamptz at time zone $1)::date and items is not null and jsonb_array_length(items) > 0`,
+      [this.#zone, now])).rows[0]?.items;
+  }
+
   /** As de hoje, se ainda não se falou delas. Uma resposta que recomece volta a recebê-las. */
   async unmentioned(runId: string, now = new Date()): Promise<TopicNews[] | undefined> {
     return (await this.#pool.query<{ items: TopicNews[] }>(

@@ -88,7 +88,7 @@ export function Panel({ view, store, state, menu, mic, go, onClose, children }: 
         </button>
       </header>
       {children}
-      <div className="scroller"><div className="sheet"><Show store={store} online={state.link.kind === "online"} pin={state.safety?.pin ?? true} later={state.safety?.later.length ?? 0} go={go} /></div></div>
+      <div className="scroller"><div className="sheet">{view === "today" ? <Today store={store} online={state.link.kind === "online"} pin={state.safety?.pin ?? true} later={state.safety?.later.length ?? 0} go={go} /> : <Show store={store} online={state.link.kind === "online"} pin={state.safety?.pin ?? true} later={state.safety?.later.length ?? 0} go={go} />}</div></div>
     </main>
   );
 }

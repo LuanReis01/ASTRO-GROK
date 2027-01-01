@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe as group, test } from "node:test";
 import { homeWeather, keepWeather } from "../src/bridge.ts";
-import { describe, findPlace, forecastUrl, mayAskWeather, readForecast, warningIn } from "../src/weather.ts";
+import { describe, findPlace, forecastUrl, mayAskWeather, pageWeather, readForecast, warningIn } from "../src/weather.ts";
 import { at, forecastJson, LISBON, pagesFor } from "./fake.ts";
 
 const read = (options: Parameters<typeof forecastJson>[1], now = at("2026-12-28T10:00")) =>
@@ -14,6 +14,17 @@ group("previsão do tempo", () => {
     assert.equal((await findPlace(get, "Lisboa, Mocambique"))?.zone, "Africa/Maputo");
     assert.equal(await findPlace(get, "Lisboa, Japão"), undefined);
     assert.equal(await findPlace(async () => "{}", "Xyzzy"), undefined);
+  });
+
+  test("a página recebe o tempo curto, sem o texto do modelo", async () => {
+    const shown = pageWeather(await read({}), at("2026-12-28T10:00"));
+    assert.equal(shown.place, "Lisboa");
+    assert.equal(shown.now.temperature, 14);
+    assert.equal(shown.now.feels, 12);
+    assert.equal(shown.now.sky, "nublado");
+    assert.equal(shown.today?.min, 9);
+    assert.equal(shown.today?.max, 16);
+    assert.equal("hours" in shown, false);
   });
 
   test("diz a que horas chove, contando a chuva para a hora anterior", async () => {

@@ -5,21 +5,38 @@ import { HOLD_MS } from "./hub.ts";
 
 /** O que o ASTRO está a fazer na conversa falada. Vazio: nada que se mostre. */
 export const MODES = ["", "hearing", "thinking", "speaking", "asks"] as const;
-export interface Shown { readonly mode: typeof MODES[number]; readonly text: string }
+/** Compacta, conversa, o meu dia. Sem isto, a compacta. */
+export const LAYOUTS = ["compact", "talk", "day"] as const;
+export interface Shown {
+  readonly mode: typeof MODES[number];
+  readonly text: string;
+  readonly layout: typeof LAYOUTS[number];
+  readonly day: string;
+}
 /** O que o PC recebe. `v` diz-lhe o que já tem. */
 export interface View extends Shown { readonly v: string }
 
-const NONE: Shown = { mode: "", text: "" };
+const NONE: Shown = { mode: "", text: "", layout: "compact", day: "" };
 const MOST = 300;
+const MOST_DAY = 400;
 /** A página repete o que mostra de 20 em 20 segundos. Sem isso, fechou-se a meio, e o PC não pode ficar com a ilha à vista. */
 const LOST_MS = 75_000;
 
+const clean = (text: string, most: number) => Array.from(text.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim()).slice(0, most).join("");
+
 /** Lê o que a página manda. O texto vai para o ecrã tal como está, sem quebras nem caracteres invisíveis. */
 export function readShown(params: Readonly<Record<string, unknown>>): Shown | undefined {
-  const { mode, text } = params;
+  const { mode, text, layout, day } = params;
   if (!MODES.includes(mode as Shown["mode"]) || typeof text !== "string") return undefined;
-  const line = text.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim();
-  return mode === "" ? NONE : { mode: mode as Shown["mode"], text: Array.from(line).slice(0, MOST).join("") };
+  if (layout !== undefined && !LAYOUTS.includes(layout as Shown["layout"])) return undefined;
+  if (day !== undefined && typeof day !== "string") return undefined;
+  if (mode === "") return NONE;
+  return {
+    mode: mode as Shown["mode"],
+    text: clean(text, MOST),
+    layout: (layout as Shown["layout"] | undefined) ?? "compact",
+    day: typeof day === "string" ? clean(day, MOST_DAY) : "",
+  };
 }
 
 /** A ilha no topo do ecrã do PC. O que lá aparece só existe em memória; no ficheiro fica apenas se está ligada. */
@@ -82,7 +99,7 @@ export class Island {
   }
 
   #change(shown: Shown): void {
-    if (shown.mode === this.#shown.mode && shown.text === this.#shown.text) return;
+    if (shown.mode === this.#shown.mode && shown.text === this.#shown.text && shown.layout === this.#shown.layout && shown.day === this.#shown.day) return;
     this.#shown = shown;
     this.#count += 1;
     this.#waiting?.();

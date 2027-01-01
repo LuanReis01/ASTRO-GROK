@@ -220,7 +220,7 @@ describe("o agente do PC no Windows PowerShell 5.1", { skip: process.platform !=
   test("a ilha segue a conversa enquanto o agente trabalha, sem cair", async () => {
     const until = async (v: string) => { for (let i = 0; i < 100 && !seen.includes(v); i++) await new Promise((ok) => setTimeout(ok, 100)); assert.ok(seen.includes(v), readFileSync(join(base, "registo.txt"), "utf8")); };
     const work = act("health");
-    for (const shown of [{ mode: "hearing", text: "Ouvindo…" }, { mode: "thinking", text: "“Teste”" }, { mode: "speaking", text: "Teste do ASTRO: ação e coração." }, { mode: "", text: "" }] as const) {
+    for (const shown of [{ mode: "hearing", text: "Ouvindo…", layout: "compact", day: "" }, { mode: "thinking", text: "“Teste”", layout: "compact", day: "" }, { mode: "speaking", text: "Teste do ASTRO: ação e coração.", layout: "compact", day: "" }, { mode: "", text: "", layout: "compact", day: "" }] as const) {
       island.show(shown);
       await until(island.view.v);
     }

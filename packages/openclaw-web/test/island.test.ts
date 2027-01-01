@@ -4,6 +4,7 @@ import { shownOf } from "../app/island.ts";
 import type { Mode, VoiceState } from "../app/voice/voice.ts";
 
 const state = (mode: Mode, more: Partial<VoiceState> = {}): VoiceState => ({ mode, problem: undefined, asks: false, line: "", ...more });
+const shown = (mode: string, text: string, layout: "compact" | "talk" | "day" = "compact", day = "") => ({ mode, text, layout, day });
 
 test("a ilha mostra a conversa, e só com a página tapada", () => {
   const cases: Array<[VoiceState, string, string]> = [
@@ -13,7 +14,13 @@ test("a ilha mostra a conversa, e só com a página tapada", () => {
     ...(["off", "starting", "waiting", "open", "blocked", "elsewhere"] as const).map((mode): [VoiceState, string, string] => [state(mode), "", ""]),
   ];
   for (const [voice, mode, text] of cases) {
-    assert.deepEqual(shownOf(voice, false), { mode, text }, voice.mode);
-    assert.deepEqual(shownOf(voice, true), { mode: "", text: "" }, voice.mode);
+    assert.deepEqual(shownOf(voice, false), shown(mode, text), voice.mode);
+    assert.deepEqual(shownOf(voice, true), shown("", ""), voice.mode);
   }
+});
+
+test("no meu dia a ilha leva o resumo, e na conversa a forma vai com a frase", () => {
+  assert.deepEqual(shownOf(state("speaking", { line: "Não chove." }), false, "day", "Lisboa: 14 °C"), shown("speaking", "Não chove.", "day", "Lisboa: 14 °C"));
+  assert.deepEqual(shownOf(state("speaking", { line: "Não chove." }), false, "talk"), shown("speaking", "Não chove.", "talk"));
+  assert.deepEqual(shownOf(state("waiting"), false, "day", "Lisboa: 14 °C"), shown("", "", "day"));
 });

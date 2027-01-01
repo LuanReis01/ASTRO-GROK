@@ -304,7 +304,7 @@ describe("agir no PC, com um OpenClaw real e o agente real", { timeout: 180_000,
     const waiting = look(before.v);
     await owner.request("astro.island.put", { mode: "speaking", text: "Não chove." });
     const { v, ...shown } = (await waiting).view!;
-    assert.deepEqual(shown, { mode: "speaking", text: "Não chove." });
+    assert.deepEqual(shown, { mode: "speaking", text: "Não chove.", layout: "compact", day: "" });
     await assert.rejects(owner.request("astro.island.put", { mode: "outro", text: "x" }));
     const guest = await pair(gw, { limited: true });
     try { await assert.rejects(guest.request("astro.island.put", { mode: "speaking", text: "x" }), /scope|admin/); } finally { guest.close(); }

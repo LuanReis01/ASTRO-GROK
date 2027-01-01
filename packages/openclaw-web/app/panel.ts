@@ -195,6 +195,27 @@ export interface PcCopy {
   readonly problem: string | null;
 }
 
+/** packages/openclaw-watch: o tempo já lido para a página. */
+export interface WeatherNow {
+  readonly place: string | null;
+  readonly now?: { readonly temperature: number; readonly feels: number; readonly wind: number; readonly sky: string };
+  readonly today?: { readonly min: number; readonly max: number; readonly chance: number; readonly sky: string } | null;
+  readonly readAt?: number;
+}
+
+/** packages/openclaw-watch: títulos já lidos. Sem endereços. */
+export interface NewsNow {
+  readonly topics: readonly string[];
+  readonly items: ReadonlyArray<{ readonly topic: string; readonly stories: ReadonlyArray<{ readonly title: string; readonly source?: string }> }>;
+}
+
+/** packages/openclaw-pc: o que o Windows diz que está a tocar. */
+export interface PlayingNow {
+  readonly online: boolean;
+  readonly media: ReadonlyArray<{ readonly app: string; readonly playing: boolean; readonly title: string; readonly artist?: string }>;
+  readonly problem?: boolean;
+}
+
 /** Um compromisso do Google Calendar. Sem hora, é o dia todo ou já tinha começado. */
 export interface Meeting { readonly title: string; readonly date: string; readonly time: string | null; readonly allDay: boolean; readonly location: string | null }
 export interface Line { readonly id: string; readonly what: string; readonly at: string; readonly about: readonly string[] }

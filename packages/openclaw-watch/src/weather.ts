@@ -123,7 +123,23 @@ export function wetTimes({ hours, place: { zone } }: Forecast, day: string, now:
   return spans.map(({ from, to }) => `das ${hourIn(from, zone)} às ${hourIn(to, zone)}`);
 }
 
-/** O que o modelo recebe: pouco texto, com o que se pergunta mais. */
+/** O que a página mostra no widget e no cartão. Sem o texto longo que vai para o modelo. */
+export function pageWeather(forecast: Forecast, now = Date.now()): {
+  readonly place: string;
+  readonly now: { readonly temperature: number; readonly feels: number; readonly wind: number; readonly sky: string };
+  readonly today: { readonly min: number; readonly max: number; readonly chance: number; readonly sky: string } | null;
+  readonly readAt: number;
+} {
+  const today = forecast.days.find(({ start }) => dayIn(start, forecast.place.zone) === dayIn(now, forecast.place.zone));
+  const round = Math.round;
+  return {
+    place: forecast.place.name.split(",")[0]!,
+    now: { temperature: round(forecast.now.temperature), feels: round(forecast.now.feels), wind: round(forecast.now.wind), sky: sky(forecast.now.code) },
+    today: today ? { min: round(today.min), max: round(today.max), chance: round(today.chance), sky: sky(today.code) } : null,
+    readAt: forecast.readAt,
+  };
+}
+
 export function describe(forecast: Forecast, count: number, now = Date.now()): string {
   const { place, days } = forecast;
   const today = dayIn(now, place.zone);

@@ -1202,13 +1202,17 @@ namespace Astro {
       <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="5" Direction="270" Opacity="0.5" Color="Black"/></Border.Effect>
     </Border>
     <Border Margin="28,12,28,32" CornerRadius="32" Background="#070506" BorderBrush="#2A2220" BorderThickness="1" Padding="7,6,26,6" MinHeight="64">
-      <StackPanel Orientation="Horizontal">
-        <Image x:Name="Eclipse" Width="50" Height="50" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality">
-          <Image.Clip><EllipseGeometry Center="25,25" RadiusX="25" RadiusY="25"/></Image.Clip>
-          <Image.RenderTransform><TransformGroup><ScaleTransform x:Name="Escala"/><RotateTransform x:Name="Volta"/></TransformGroup></Image.RenderTransform>
-        </Image>
-        <TextBlock x:Name="Texto" Margin="13,0,0,1" VerticalAlignment="Center" MaxWidth="400" MaxHeight="42" LineHeight="21" LineStackingStrategy="BlockLineHeight"
-          FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="15" Foreground="#F6F1EE" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+      <StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <Image x:Name="Eclipse" Width="50" Height="50" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality">
+            <Image.Clip><EllipseGeometry Center="25,25" RadiusX="25" RadiusY="25"/></Image.Clip>
+            <Image.RenderTransform><TransformGroup><ScaleTransform x:Name="Escala"/><RotateTransform x:Name="Volta"/></TransformGroup></Image.RenderTransform>
+          </Image>
+          <TextBlock x:Name="Texto" Margin="13,0,0,1" VerticalAlignment="Center" MaxWidth="400" MaxHeight="42" LineHeight="21" LineStackingStrategy="BlockLineHeight"
+            FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="15" Foreground="#F6F1EE" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <TextBlock x:Name="Dia" Margin="63,4,8,2" MaxWidth="420" MaxHeight="63" LineHeight="21" LineStackingStrategy="BlockLineHeight" Visibility="Collapsed"
+          FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="#B5A7A3" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
       </StackPanel>
     </Border>
   </Grid>
@@ -1228,8 +1232,8 @@ namespace Astro {
       $this.Left = $area.Left + ($area.Width - $this.ActualWidth) / 2
       $this.Top = $area.Top
     })
-  @{ Janela = $janela; Punho = $punho; Tudo = $janela.FindName('Tudo'); Eclipse = $janela.FindName('Eclipse'); Texto = $janela.FindName('Texto')
-    Escala = $janela.FindName('Escala'); Volta = $janela.FindName('Volta'); Modo = ''; Esconder = $null; Fechar = $null }
+  @{ Janela = $janela; Punho = $punho; Tudo = $janela.FindName('Tudo'); Eclipse = $janela.FindName('Eclipse'); Texto = $janela.FindName('Texto'); Dia = $janela.FindName('Dia')
+    Escala = $janela.FindName('Escala'); Volta = $janela.FindName('Volta'); Modo = ''; Forma = 'compact'; Esconder = $null; Fechar = $null }
 }
 
 function New-Movimento([double]$De, [double]$Ate, [int]$Ms, [switch]$Vaivem, [switch]$Sempre) {
@@ -1239,7 +1243,7 @@ function New-Movimento([double]$De, [double]$Ate, [int]$Ms, [switch]$Vaivem, [sw
   $um
 }
 
-function Set-Ilha($Ilha, [string]$Modo, [string]$Texto) {
+function Set-Ilha($Ilha, [string]$Modo, [string]$Texto, [string]$Forma = 'compact', [string]$Dia = '') {
   $agora = [DateTime]::UtcNow
   if (-not $Modo -or [Astro.Topo]::Ocupado()) {
     # A resposta fica o tempo de se acabar de ler.
@@ -1247,8 +1251,14 @@ function Set-Ilha($Ilha, [string]$Modo, [string]$Texto) {
     return
   }
   $Ilha.Esconder = $null
+  if ($Forma -cnotin 'compact', 'talk', 'day') { $Forma = 'compact' }
   $Ilha.Texto.Text = $Texto
   $Ilha.Texto.Opacity = $(if ($Modo -ceq 'thinking') { 0.72 } else { 1 })
+  $Ilha.Texto.MaxWidth = $(if ($Forma -ceq 'talk') { 520 } elseif ($Forma -ceq 'day') { 440 } else { 400 })
+  $Ilha.Texto.MaxHeight = $(if ($Forma -ceq 'talk') { 84 } else { 42 })
+  $Ilha.Dia.Text = $Dia
+  $Ilha.Dia.Visibility = $(if ($Forma -ceq 'day' -and $Dia) { 'Visible' } else { 'Collapsed' })
+  $Ilha.Forma = $Forma
   if ($Modo -ceq $Ilha.Modo) { return }
   $fundo = [Windows.UIElement]::OpacityProperty
   if (-not $Ilha.Modo) {
@@ -1292,7 +1302,7 @@ function Step-Ilha($E) {
         $veio = [Text.Encoding]::UTF8.GetString($resposta.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()) | ConvertFrom-Json
       } finally { $resposta.Dispose() }
       $E.V = [string]$veio.v; $E.Falhas = 0
-      Set-Ilha $E.Ilha ([string]$veio.mode) ([string]$veio.text)
+      Set-Ilha $E.Ilha ([string]$veio.mode) ([string]$veio.text) ([string]$veio.layout) ([string]$veio.day)
     } catch {
       # Sem rede, com o ASTRO a reiniciar ou por atualizar.
       $E.Falhas = [math]::Min(5, $E.Falhas + 1)

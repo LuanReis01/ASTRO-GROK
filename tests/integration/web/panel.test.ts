@@ -293,6 +293,7 @@ describe("memória, tarefas e estado na página", { timeout: 240_000 }, () => {
     await pc.getByRole("button", { name: "Fechar Estado" }).click();
     const card = (page: Page, name: string) => page.locator(".widget").and(page.getByRole("region", { name, exact: true }));
     assert.equal(await pc.getByRole("button", { name: "Hoje", exact: true }).count(), 0, "com os quadros à vista, a vista seria a mesma coisa");
+    for (const name of ["Tempo", "Agenda", "Tarefas", "Avisos", "Temporizadores", "Casa", "Música"]) await card(pc, name).waitFor();
     // Um título pode ser de outra pessoa: aparece tal e qual, sem virar página.
     await card(pc, "Agenda").getByText("Reunião <b>com</b> o contador").waitFor();
     await card(pc, "Agenda").getByText("hoje, o dia todo").waitFor();
@@ -313,7 +314,7 @@ describe("memória, tarefas e estado na página", { timeout: 240_000 }, () => {
     await pc.getByRole("heading", { name: "Estado", level: 1 }).waitFor();
 
     await view(phone, "Hoje");
-    for (const name of ["Agenda", "Tarefas", "Avisos"]) await card(phone, name).waitFor();
+    for (const name of ["Tempo", "Agenda", "Tarefas", "Avisos", "Temporizadores", "Casa", "Música"]) await card(phone, name).waitFor();
     await card(phone, "Agenda").getByText("Reunião <b>com</b> o contador").waitFor();
     await shot(phone, "iphone-hoje");
     assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
