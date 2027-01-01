@@ -18,4 +18,6 @@ jobs:
           node-version: 24.24.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # O PowerShell 7, como shell do passo, impede o Windows PowerShell 5.1 de carregar Microsoft.PowerShell.Security.
       - run: node --test "tests/windows/*.test.ts"
+        shell: cmd
