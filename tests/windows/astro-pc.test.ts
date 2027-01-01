@@ -58,7 +58,7 @@ describe("o agente do PC no Windows PowerShell 5.1", { skip: process.platform !=
     const list = JSON.parse(powershell("-Command", `[Console]::OutputEncoding = New-Object Text.UTF8Encoding; ConvertTo-Json @(Get-StartApps | Where-Object { $_.AppID -like '*WindowsCalculator*' } | ForEach-Object { @{ nome = 'Calculadora'; id = $_.AppID } })`));
     writeFileSync(join(base, "autorizado.json"), JSON.stringify({ pastas: [{ nome: "Documentos", caminho: docs }], aplicacoes: list, sites: [] }));
     powershell("-Command", `New-Object Management.Automation.PSCredential 'http://127.0.0.1:${(server.address() as AddressInfo).port}/astro/', (ConvertTo-SecureString '${key}' -AsPlainText -Force) | Export-Clixml -LiteralPath '${join(base, "acesso.xml")}'`);
-    agent = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", AGENT, "-Base", base], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, HOME: home, USERPROFILE: home } });
+    agent = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", AGENT, "-Base", base], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, HOME: home } });
     agent.stdout!.on("data", (d) => { output += d; });
     agent.stderr!.on("data", (d) => { output += d; });
     for (let i = 0; i < 100 && !hub.online; i++) await new Promise((ok) => setTimeout(ok, 200));

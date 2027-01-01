@@ -21,7 +21,10 @@ param(
   [Parameter(Mandatory, ParameterSetName = 'VerJanela')][switch]$VerJanela,
   # Uma pasta onde guardar o desenho de cada estado.
   [Parameter(ParameterSetName = 'VerIlha')][string]$Imagens,
-  [string]$Base = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) (Join-Path 'ASTRO' 'pc')),
+  [string]$Base = $(
+    $raiz = @([Environment]::GetFolderPath('LocalApplicationData'), $env:LOCALAPPDATA, $(if ($env:USERPROFILE) { Join-Path $env:USERPROFILE 'AppData\Local' }), [IO.Path]::GetTempPath()) | Where-Object { $_ } | Select-Object -First 1
+    Join-Path $raiz (Join-Path 'ASTRO' 'pc')
+  ),
   [string]$Arranque = [Environment]::GetFolderPath('Startup'),
   # Regista e deixa tudo pronto, sem o arranque automático e sem abrir o agente.
   [Parameter(ParameterSetName = 'Instalar')][switch]$SoRegistar,
@@ -53,7 +56,8 @@ $MAX_DOCUMENTO = 20MB
 $PEDACO = 480KB
 $Chegada = Join-Path $Base 'a-chegar'
 # A cópia da memória fica à parte das pastas pessoais, que o OneDrive costuma levar para a nuvem.
-$PastaCopia = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Memória do ASTRO'
+$Perfil = @([Environment]::GetFolderPath('UserProfile'), $env:USERPROFILE, $HOME) | Where-Object { $_ } | Select-Object -First 1
+$PastaCopia = Join-Path $(if ($Perfil) { $Perfil } else { $Base }) 'Memória do ASTRO'
 $SUBPASTAS_COPIA = 'Memórias', 'Assuntos', 'Projetos', 'Procedimentos', 'Pesquisas'
 $MARCA_COPIA = '<!-- ASTRO: '
 $MAX_TEXTO = 20000
@@ -1145,9 +1149,13 @@ function Get-ProjetoClaude([string]$Pasta) {
 # Só o estado: a trabalhar, à espera da pessoa, ou acabou. O texto da sessão não sai daqui.
 function Invoke-Claude {
   $vivo = Test-ClaudeVivo
-  $raiz = Join-Path $HOME '.claude/projects'
   $sessoes = @()
-  if (Test-Path -LiteralPath $raiz) {
+  $vistos = @{}
+  foreach ($base in @($env:HOME, $HOME, $Perfil)) {
+    if (-not $base) { continue }
+    $raiz = Join-Path $base '.claude/projects'
+    if ($vistos.ContainsKey($raiz) -or -not (Test-Path -LiteralPath $raiz)) { continue }
+    $vistos[$raiz] = $true
     foreach ($pasta in @(Get-ChildItem -LiteralPath $raiz -Directory -ErrorAction SilentlyContinue)) {
       $projeto = Get-ProjetoClaude $pasta.Name
       foreach ($ficheiro in @(Get-ChildItem -LiteralPath $pasta.FullName -Filter '*.jsonl' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 2)) {
@@ -1818,8 +1826,9 @@ function Stop-Agente {
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
-$MenuAutorizar = if ($NoWindows) { Join-Path ([Environment]::GetFolderPath('Programs')) 'ASTRO - Autorizar aplicações.lnk' }
-$MenuCasa = if ($NoWindows) { Join-Path ([Environment]::GetFolderPath('Programs')) 'ASTRO - Esta é a rede de casa.lnk' }
+$Programas = [Environment]::GetFolderPath('Programs')
+$MenuAutorizar = if ($NoWindows -and $Programas) { Join-Path $Programas 'ASTRO - Autorizar aplicações.lnk' }
+$MenuCasa = if ($NoWindows -and $Programas) { Join-Path $Programas 'ASTRO - Esta é a rede de casa.lnk' }
 
 if ($Instalar) {
   $url = $null
