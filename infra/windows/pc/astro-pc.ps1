@@ -1486,7 +1486,7 @@ namespace Astro {
 '@
   }
   $janela = [Windows.Markup.XamlReader]::Parse(@'
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   Title="ASTRO" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False"
   ShowActivated="False" Focusable="False" ResizeMode="NoResize" SizeToContent="WidthAndHeight" Left="40" Top="80">
   <Border CornerRadius="22" Background="#070506" BorderBrush="#2A2220" BorderThickness="1" Padding="14,10,18,10" MinWidth="168">
