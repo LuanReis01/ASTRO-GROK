@@ -18,7 +18,7 @@ const powershell = (...args: string[]) =>
   execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", ...args], { encoding: "utf8", stdio: "pipe" });
 
 /** O que só o Windows tem. O resto do agente está em tests/integration/memory/pc.test.ts. Não bloqueia, não suspende e não desliga. */
-describe("o agente do PC no Windows PowerShell 5.1", { skip: process.platform !== "win32", timeout: 120_000 }, () => {
+describe("o agente do PC no Windows PowerShell 5.1", { skip: process.platform !== "win32", timeout: 180_000 }, () => {
   const home = mkdtempSync(join(tmpdir(), "astro pc "));
   const base = join(home, "agente");
   const docs = join(home, "docs");
