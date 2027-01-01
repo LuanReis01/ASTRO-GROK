@@ -1,7 +1,11 @@
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
 import { FOLDER } from "./dav.ts";
 import type { Keys } from "./keys.ts";
+import { Refused } from "./names.ts";
 import type { Vault } from "./vault.ts";
+
+/** O que cabe de uma vez na página, como no pedido ao modelo. */
+const PAGE = 60_000;
 
 const MINUTE = 60_000;
 
@@ -23,6 +27,19 @@ export function registerMethods(api: OpenClawPluginApi, vault: Vault, keys: Keys
   const view = async () => ({ notes: (await vault.notes()).length, vault: FOLDER, devices: keys.devices });
 
   api.registerGatewayMethod("astro.notes.get", async ({ respond }) => respond(true, await view()), scope);
+  // Só lê o que já está no cofre. Não passa pelo modelo e não marca a conversa.
+  api.registerGatewayMethod("astro.notes.vault", async ({ respond }) => respond(true, await vault.graph()), scope);
+  api.registerGatewayMethod("astro.notes.note", async ({ params: { path }, respond }) => {
+    if (typeof path !== "string") return respond(false, undefined, invalid("Pedido inválido."));
+    try {
+      const note = await vault.open(path);
+      const text = note.text.length > PAGE ? note.text.slice(0, PAGE) : note.text;
+      respond(true, { ...note, text, ...(note.text.length > PAGE && { more: true }) });
+    } catch (error) {
+      if (error instanceof Refused) return respond(false, undefined, invalid(error.message));
+      throw error;
+    }
+  }, scope);
   api.registerGatewayMethod("astro.notes.connect", ({ params: { name }, respond }) => {
     const origin = api.config.gateway?.publicOrigin;
     if (typeof name !== "string" || !name.trim() || name.length > 60) return respond(false, undefined, invalid("Pedido inválido."));

@@ -3,8 +3,8 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { lstat, mkdir, readdir, readFile, rename, rm, rmdir, utimes, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import { check } from "./active.ts";
-import { linksOf, Names, relink, tagsOf } from "./links.ts";
-import { bare, baseOf, fold, isNote, newPath, Refused, safePath } from "./names.ts";
+import { linksFrom, Names, relink, tagsOf } from "./links.ts";
+import { bare, baseOf, fold, isNote, newPath, Refused, safePath, titleOf } from "./names.ts";
 
 export const MAX_FILE = 25 * 1024 * 1024;
 const MAX_TOTAL = 500 * 1024 * 1024;
@@ -95,6 +95,38 @@ export class Vault {
     return [...here, ...(await Promise.all(here.filter((one) => one.folder).map((one) => this.all(one.path)))).flat()];
   }
   async notes(): Promise<Entry[]> { return (await this.all()).filter((one) => !one.folder && isNote(one.path)); }
+
+  /**
+   * O gráfico do cofre, para a página. As mais recentes primeiro, até `most`.
+   * Só lê: não marca a conversa como tendo visto conteúdo de fora.
+   */
+  async graph(most = 200): Promise<{ notes: Array<{ path: string; name: string; at: number; links: string[] }>; more: number; total: number }> {
+    const all = (await this.notes()).sort((a, b) => b.at - a.at || (a.path < b.path ? -1 : 1));
+    const shown = all.slice(0, most);
+    const paths = all.map((one) => one.path);
+    const names = new Names(paths);
+    const onGraph = new Set(shown.map((one) => one.path));
+    const notes = [];
+    for (const entry of shown) {
+      const links = linksFrom(await this.#text(entry), entry.path, names, paths).found.filter((path) => onGraph.has(path));
+      notes.push({ path: entry.path, name: titleOf(entry.path), at: entry.at, links });
+    }
+    return { notes, more: Math.max(0, all.length - shown.length), total: all.length };
+  }
+
+  /** Uma nota já existente, pelo caminho inteiro. A página não procura pelo nome. */
+  async open(path: string): Promise<{
+    path: string; name: string; at: number; kind: "note" | "canvas" | "base"; text: string; tooBig?: true;
+    links: string[]; missing: string[]; linked_from: string[];
+  }> {
+    if (safePath(path) !== path || !isNote(path)) throw new Refused("Esse caminho não é do cofre.");
+    const found = await this.stat(path);
+    if (!found || found.folder) throw new Refused("Essa nota já não existe.");
+    const kind = /\.canvas$/i.test(path) ? "canvas" as const : /\.base$/i.test(path) ? "base" as const : "note" as const;
+    if (found.size > MAX_TEXT) return { path, name: titleOf(path), at: found.at, kind, text: "", tooBig: true, links: [], missing: [], linked_from: [] };
+    const text = await this.text(path);
+    return { path, name: titleOf(path), at: found.at, kind, text, ...await this.around(path) };
+  }
 
   async bytes(path: string, by?: string): Promise<Buffer | undefined> {
     const bytes = await readFile(await this.#at(path)).catch(missing);
@@ -374,13 +406,13 @@ export class Vault {
   /** A que notas esta se liga, e quais se ligam a ela. */
   async around(path: string): Promise<{ links: string[]; missing: string[]; linked_from: string[] }> {
     const entries = await this.notes();
-    const names = new Names(entries.map((one) => one.path));
-    const own = linksOf(await this.text(path), path, names);
+    const paths = entries.map((one) => one.path);
+    const names = new Names(paths);
+    const own = linksFrom(await this.text(path), path, names, paths);
     const from: string[] = [];
     for (const entry of entries) {
       if (entry.path === path) continue;
-      const text = await this.#text(entry);
-      if (/\.canvas$/i.test(entry.path) ? text.includes(JSON.stringify(path)) : linksOf(text, entry.path, names).found.includes(path)) from.push(entry.path);
+      if (linksFrom(await this.#text(entry), entry.path, names, paths).found.includes(path)) from.push(entry.path);
     }
     return { links: own.found, missing: own.missing, linked_from: from };
   }

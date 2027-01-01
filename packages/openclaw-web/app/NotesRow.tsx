@@ -25,7 +25,7 @@ export function NotesRow({ store, online }: Pick<ViewProps, "store" | "online">)
   return (
     <li>
       <p className="what">Notas no Obsidian</p>
-      <p className="quiet">{data.notes === 0 ? "O cofre ainda está vazio." : data.notes === 1 ? "1 nota no cofre." : `${data.notes} notas no cofre.`} As mesmas notas no PC, no celular e comigo.</p>
+      <p className="quiet">{data.notes === 0 ? "O cofre ainda está vazio." : data.notes === 1 ? "1 nota no cofre." : `${data.notes} notas no cofre.`} As mesmas notas no PC, no celular e comigo. O gráfico e o texto estão em Notas.</p>
       {data.devices.map(({ id, name, at, seen }) => (
         <div className="acts" key={id}>
           <span>{name}, {seen === null ? `ligado ${ago(at)}, ainda sem sincronizar` : `visto ${ago(seen)}`}</span>

@@ -29,6 +29,13 @@ export class Names {
   }
 }
 
+/** As ligações de uma nota, de um quadro ou de uma base. O quadro aponta pelo caminho escrito no JSON. */
+export function linksFrom(text: string, from: string, names: Names, paths: readonly string[]): { found: string[]; missing: string[] } {
+  if (/\.canvas$/i.test(from)) return { found: paths.filter((path) => path !== from && text.includes(JSON.stringify(path))), missing: [] };
+  if (/\.md$/i.test(from)) return linksOf(text, from, names);
+  return { found: [], missing: [] };
+}
+
 /** As notas a que esta se liga. As que ainda não existem vêm tal como estão escritas. */
 export function linksOf(text: string, from: string, names: Names): { found: string[]; missing: string[] } {
   const clean = text.replace(CODE, " ");

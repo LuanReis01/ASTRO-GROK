@@ -336,9 +336,13 @@ ol.steps { margin: .5rem 0 0; padding-left: 1.4rem; }
 .map .me { fill: var(--ink); }
 .map .kind { fill: var(--alarm); }
 .map .subject { fill: var(--ember); }
+.map.vault .note { fill: var(--ember); }
 .map .touch { fill: transparent; }
 .map text { fill: var(--ink); font-size: 11px; text-anchor: middle; paint-order: stroke; stroke: var(--ground); stroke-width: 3px; }
 .map .chosen circle:not(.touch) { stroke: var(--ink); stroke-width: 2; }
 .map .dim { opacity: .18; }
 .subjects { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+.opened { margin-top: 1.25rem; }
+.opened h2 { font-size: 1.25rem; margin-bottom: .25rem; }
+.note-source { white-space: pre-wrap; overflow-x: auto; font: inherit; }
 @media (prefers-reduced-motion: no-preference) { .map g, .map line { transition: opacity .2s; } }

@@ -15,7 +15,7 @@ const TODAY = [
   "crítico, defensor e juiz para decisões importantes, a pedido",
   "agente de programação: escreve programas em Python ou JavaScript, prova-os num serviço isolado da VM, sem rede, e guarda-os para voltar a correr",
   "lista de tarefas por projeto, com prazos, e projetos acompanhados com objetivo, diário e próximo passo",
-  "notas no Obsidian: procura, lê, cria, muda e recupera as notas da pessoa, com ligações, quadros (Canvas) e bases, sincronizadas de graça entre a VM, o PC e o iPhone pela rede privada",
+  "notas no Obsidian: procura, lê, cria, muda e recupera as notas da pessoa, com ligações, quadros (Canvas) e bases, sincronizadas de graça entre a VM, o PC e o iPhone pela rede privada, e o cofre vê-se na página, em gráfico e nota",
   "ler PDFs, fotos, Word e planilhas enviados na página, e fazer documentos Word, Excel e PDF",
   "casa: luzes, tomadas e outros aparelhos do Smart Life, colunas Alexa, aparelhos novos encontrados sozinhos, também pela Alexa, rotinas por nome ou à hora marcada, que também abrem aplicações, arrumam janelas e acertam o volume no PC (\"modo trabalho\"), e imagem de agora das câmeras do Smart Life na página",
   "diário do que fez e avisou, pedido por voz (\"o que você fez enquanto eu dormia?\") ou visto na página",

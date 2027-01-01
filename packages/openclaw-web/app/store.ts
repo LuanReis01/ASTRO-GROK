@@ -971,7 +971,7 @@ export class Store {
   // --- Memória, tarefas, casa e estado ---
 
   /** O que um módulo sabe agora, para as vistas do lado. */
-  read<T>(method: string): Promise<T> { return this.#connection.request<T>(method, {}); }
+  read<T>(method: string, params: object = {}): Promise<T> { return this.#connection.request<T>(method, params); }
 
   /** A imagem de agora de uma câmera da casa. */
   picture(id: string): Promise<{ type: string; data: string }> { return this.#connection.request("astro.home.camera", { id }, ACT_MS); }

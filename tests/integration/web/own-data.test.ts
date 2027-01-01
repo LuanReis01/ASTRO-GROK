@@ -82,6 +82,26 @@ describe("exportar e apagar tudo, na página", { timeout: 240_000 }, () => {
     assert.equal(await mine().getByRole("link", { name: "Ligar o Obsidian" }).count(), 0);
   });
 
+  test("o cofre vê-se no gráfico, e a nota abre-se", async () => {
+    const vault = join(home, "notas/cofre");
+    writeFileSync(join(vault, "Compras.md"), "- leite\n");
+    writeFileSync(join(vault, "Casa.md"), `Obras em ${WORD}. Ver [[Compras]]\n`);
+    if (await page.getByRole("button", { name: "Lista de conversas" }).isVisible()) await page.getByRole("button", { name: "Lista de conversas" }).click();
+    await page.getByRole("group", { name: "O que o ASTRO sabe" }).getByRole("button", { name: "Notas" }).click();
+    await page.getByRole("heading", { name: "Notas", level: 1 }).waitFor();
+    await page.getByRole("img", { name: /Gráfico com 2 notas/ }).waitFor();
+    await page.getByRole("group", { name: "Notas do cofre" }).getByRole("button", { name: "Casa", exact: true }).click();
+    const casa = page.getByRole("article", { name: "Casa" });
+    await casa.getByText(WORD).waitFor();
+    await casa.getByRole("link", { name: "Compras" }).click();
+    await page.getByRole("article", { name: "Compras" }).getByText("leite").waitFor();
+    if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.locator(".panel").screenshot({ path: join(SHOTS, "cofre.png") }); }
+    await page.getByRole("button", { name: "Fechar Notas" }).click();
+    if (await page.getByRole("button", { name: "Lista de conversas" }).isVisible()) await page.getByRole("button", { name: "Lista de conversas" }).click();
+    await page.getByRole("group", { name: "O que o ASTRO sabe" }).getByRole("button", { name: "Memória" }).click();
+    await mine().waitFor();
+  });
+
   test("exportar dá um ficheiro que se abre, com a memória, as conversas e os documentos", async () => {
     const [download] = await Promise.all([page.waitForEvent("download"), mine().getByRole("button", { name: "Exportar tudo" }).click()]);
     assert.match(download.suggestedFilename(), /^ASTRO \d{4}-\d\d-\d\d\.zip$/);

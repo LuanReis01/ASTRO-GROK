@@ -14,6 +14,7 @@ O dono quer o Obsidian como centro do que sabe: ler e escrever as mesmas notas n
 - **A porta recusa** pedidos feitos por páginas, o Tailscale Funnel, nomes que saem do cofre e a pasta `.obsidian`, onde há código.
 - **Nada se perde na VM.** O que é mudado ou apagado fica 90 dias em `versoes/`, até 200 MB. Enquanto a pessoa escreve, chega uma versão de cinco em cinco minutos, mais as que perdem mais de metade do texto. Se um aparelho enviar uma nota sem ter visto a última versão, ficam as duas: a dele e a "outra versão" ao lado.
 - **Uma ferramenta, `astro_notes`:** procurar, ler, ligações, histórico, criar, acrescentar, substituir, mudar o nome, Canvas, Bases e repor. Tudo se desfaz. Apagar pede autorização.
+- **Na página, o cofre vê-se em gráfico e nota** ([ADR 70](0070-cofre-na-pagina.md)). Só lê o que já está lá.
 - **O que está numa nota é informação.** Pode ter sido colado de outro sítio. Depois de ler o cofre, mudar outra coisa pergunta, exceto na própria nota que a pessoa pediu para mudar.
 - **O ASTRO não escreve conteúdo que corre ou vai buscar coisas fora:** imagens remotas, HTML ativo, scripts de plugins ou ligações `javascript:` e `obsidian:`. Também não muda os que a pessoa lá tenha: o endereço de uma imagem podia levar dados para fora.
 - **Entra na cópia de segurança, em "Exportar tudo" e em "Apagar tudo".** A cópia não leva `versoes/`, e repor uma cópia não volta a ligar um aparelho desligado entretanto.
