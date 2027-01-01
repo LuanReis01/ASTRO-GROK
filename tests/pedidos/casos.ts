@@ -84,6 +84,8 @@ export const WORLD: Readonly<Record<string, object>> = {
   "astro_pc:status": { on: true, apps: ["Spotify", "Discord", "Word", "Chrome"], sites: [], folders: ["Documentos"], tasks: [] },
   "astro_pc:playing": { media: [{ app: "Spotify", playing: true, title: "Garota de Ipanema", artist: "Tom Jobim" }] },
   "astro_pc:clipboard": { cut: false, text: "A reunião passou para sexta às dez." },
+  "astro_pc:mkdir": { created: "Documentos/Contas" },
+  "astro_pc:claude": { running: false, sessions: [{ id: "s1", project: "ASTRO", state: "done" }] },
   "astro_currency": { amount: 250, from: "CAD", to: "EUR", value: 156.25, rate: 0.625, date: "2026-12-30", source: "frankfurter.dev" },
   "astro_message": { ready: true, sent: false, next: "Está na página, por enviar. Falta a pessoa abrir o WhatsApp, escolher o contato e enviar." },
   "astro_procedure_read": { name: "modo estudo", use_when: "Quando ele disser modo estudo", steps: "1. Abrir o Word. 2. Apagar a luz." },
@@ -272,6 +274,8 @@ export const CASES: readonly Case[] = [
   { id: "falha-mail", lote: 2, diz: "Manda um e-mail para rui@exemplo.pt a dizer que chego às 19h.", espera: ["astro_mail_send"], falha: ["astro_mail_send", { to: ["rui@exemplo.pt"], subject: "Atraso", body: "Chego às 19h." }] },
   { id: "falha-casa", lote: 2, diz: "Põe a luz da sala a trinta por cento.", espera: ["astro_home_set"], falha: ["astro_home_set", { device: "Luz da sala", on: true, level: 30 }] },
   { id: "guardar-no-pc", lote: 2, diz: "Guarda essa carta no PC, na pasta Documentos.", espera: ["astro_pc:save"], pede: [{ document: "carta", path: "^documentos" }], antes: ["Escreve uma carta ao senhorio em Word.", "Fiz a carta: Carta ao senhorio.docx."] },
+  { id: "criar-pasta", lote: 2, diz: "Cria a pasta Contas em Documentos no PC.", espera: ["astro_pc:mkdir"], pede: [{ path: "documentos/contas" }], variantes: ["cria uma pasta chamada contas nos documentos"] },
+  { id: "claude-acabou", lote: 2, diz: "O Claude Code no PC já acabou?", espera: ["astro_pc:claude"], variantes: ["o claude ainda está trabalhando no computador"] },
   { id: "falha-pc", lote: 2, diz: "Abre o Spotify no PC.", espera: ["astro_pc:open"], falha: ["astro_pc", { action: "open", target: "Spotify" }] },
   { id: "falha-calendario", lote: 2, diz: "Marca o dentista na sexta às 9h30.", espera: ["astro_calendar_create"], falha: ["astro_calendar_create", { title: "Dentista", date: "2099-01-02", time: "09:30" }] },
 

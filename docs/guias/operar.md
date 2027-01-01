@@ -20,6 +20,7 @@
 | Conversar com o ASTRO | Abrir `https://NOME-DA-VM/astro/` com o Tailscale ligado. `sudo astro estado` mostra o endereço completo |
 | Ligar um navegador novo | Abrir a página com o Tailscale ligado na tua conta. Se for de outra conta, clicar em **Pedir código** e correr na VM o comando que aparece |
 | Falar com o ASTRO sem botões | Carregar uma vez em **Ligar a escuta**, na página, e dizer "ASTRO" e o pedido. Para o PC abrir sozinho à escuta, ver [este guia](../../infra/windows/ouvir-sempre.md) |
+| Abrir, falar ou parar no PC com o teclado | Com o agente do PC aberto: **Ctrl+Alt+A** abre o ASTRO, **Ctrl+Alt+Espaço** ouve o pedido, **Ctrl+Alt+P** cala a fala. Ver [agir no PC](../../infra/windows/pc/agir-no-pc.md) |
 | Fazer o ASTRO reconhecer melhor a tua voz | Na página, **Conversas**, **Treinar a minha voz**. Lês 16 frases em voz alta, em cerca de 2 minutos, no aparelho e com o microfone que usas mais. Vale para todos os aparelhos ([como funciona](../adr/0019-treinar-a-voz.md)) |
 | Falar com ele no iPhone | Com a página aberta e o ecrã aceso, funciona como no PC. Um atalho dos Atalhos Vocais pode abrir `https://NOME-DA-VM/astro/?ouvir`, que começa logo a ouvir o pedido. Só com o iPhone desbloqueado |
 | Receber lembretes no PC com a página fechada | Na página, em **Conversas**, em baixo na lista, clicar em **Receber avisos aqui** e autorizar. Chega logo um aviso de teste |

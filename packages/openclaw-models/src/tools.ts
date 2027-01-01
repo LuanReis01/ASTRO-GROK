@@ -116,9 +116,9 @@ export const GROUPS: readonly Group[] = [
   },
   {
     name: "pc",
-    about: "agir no PC: abrir aplicações, sites e pastas, arrumar janelas, volume, ler, criar e guardar arquivos, correr tarefas, dizer que música está tocando, ler o que a pessoa copiou",
+    about: "agir no PC: abrir aplicações, sites e pastas, arrumar janelas, volume, ler, criar e guardar arquivos, criar pastas, correr tarefas, dizer que música está tocando, ler o que a pessoa copiou, e ver se o Claude Code acabou",
     tools: ["astro_pc"],
-    words: words("pc(?![a-z])", "computador", "portatil", "notebook", "windows", "abr(?:e|a|ir)(?![a-z])", "fech", "aplicac", "programa", "app(?![a-z])", "site", "navegador", "chrome", "youtube", "spotify", "pasta", "arquivo", "ficheiro", "download", "transferenc", "desktop", "(?:area|ambiente) de trabalho", "bloque", "volume", "som(?![a-z])", "music", "tocando", "a tocar", "quem canta", "copi(?:ei|ado|ou)(?![a-z])", "minimiz", "maximiz", "janela", "suspend", "desfa[zc]", "lento", "lenta", "disco", "processador", "ilha(?![a-z])"),
+    words: words("pc(?![a-z])", "computador", "portatil", "notebook", "windows", "abr(?:e|a|ir)(?![a-z])", "fech", "aplicac", "programa", "app(?![a-z])", "site", "navegador", "chrome", "youtube", "spotify", "pasta", "arquivo", "ficheiro", "download", "transferenc", "desktop", "(?:area|ambiente) de trabalho", "bloque", "volume", "som(?![a-z])", "music", "tocando", "a tocar", "quem canta", "copi(?:ei|ado|ou)(?![a-z])", "minimiz", "maximiz", "janela", "suspend", "desfa[zc]", "lento", "lenta", "disco", "processador", "ilha(?![a-z])", "claude"),
     sections: ["Ações no PC"],
   },
   {

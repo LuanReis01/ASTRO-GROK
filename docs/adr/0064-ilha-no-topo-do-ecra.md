@@ -17,7 +17,7 @@ No PC, o ASTRO ouve com a janela minimizada. Quem fala com ele não via se estav
 
 ## Alternativas
 
-- **Janela flutuante do navegador (Picture-in-Picture):** exige um clique de cada vez e o utilizador é que a coloca.
+- **Janela flutuante do navegador (Picture-in-Picture):** exige um clique de cada vez e o utilizador é que a coloca. Uma janela WPF à parte, que se arrasta e não tira o foco, está na [decisão 72](0072-janela-atalhos-pastas-e-claude.md).
 - **Uma aplicação própria (Electron, Tauri):** mais uma instalação e mais memória, só para isto.
 - **Ordens normais do agente:** uma tarefa demorada tapava a ilha, porque ele cumpre uma de cada vez.
 

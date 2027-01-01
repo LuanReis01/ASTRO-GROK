@@ -8,12 +8,14 @@ import { isStopped, offerPrepare } from "@astro/policy";
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
 import pg from "pg";
 import { offerPcSteps } from "./bridge.ts";
+import { ClaudeWatch } from "./claude.ts";
 import { Copy } from "./copy.ts";
 import { registerDoor } from "./door.ts";
 import { savable } from "./files.ts";
 import { Health } from "./health.ts";
 import { Hub } from "./hub.ts";
 import { Island, readShown } from "./island.ts";
+import { Shortcuts } from "./shortcut.ts";
 import { look, Network } from "./network.ts";
 import { createGuard, createNetworkTool, NETWORK } from "./network-tool.ts";
 import { createSteps } from "./steps.ts";
@@ -25,13 +27,17 @@ const WATCH_MS = 5 * 60_000;
 const NETWORK_MS = 10 * 60_000;
 /** De quanto em quanto tempo se vê se a cópia da memória no PC está atrasada. */
 const COPY_MS = 5 * 60_000;
+/** De quanto em quanto tempo se vê se o Claude Code no PC acabou ou precisa da pessoa. */
+const CLAUDE_MS = 20_000;
 /** O OpenClaw pode carregar o plugin mais do que uma vez no mesmo processo: o PC, e o que se sabe dele e da rede, têm de ser os mesmos. */
 const KEY = Symbol.for("astro.pc.hub");
 const HEALTH = Symbol.for("astro.pc.health");
 const HOME = Symbol.for("astro.pc.network");
 const COPY = Symbol.for("astro.pc.copy");
 const ISLAND = Symbol.for("astro.pc.island");
-const shared = globalThis as { [KEY]?: Hub; [HEALTH]?: Health; [HOME]?: Network; [COPY]?: Copy; [ISLAND]?: Island };
+const SHORTCUTS = Symbol.for("astro.pc.shortcuts");
+const CLAUDE = Symbol.for("astro.pc.claude");
+const shared = globalThis as { [KEY]?: Hub; [HEALTH]?: Health; [HOME]?: Network; [COPY]?: Copy; [ISLAND]?: Island; [SHORTCUTS]?: Shortcuts; [CLAUDE]?: ClaudeWatch };
 
 const findIn = (sessionKey: string | undefined): Find => (wanted, exact) => sessionKey === undefined ? undefined : findDocument(sessionKey, wanted, exact);
 
@@ -56,9 +62,11 @@ export default definePluginEntry({
     const network = (shared[HOME] ??= new Network(join(dataDir, "rede.json"), zone));
     const copy = (shared[COPY] ??= new Copy(join(dataDir, "copia.json"), hub, () => askOwn().files()));
     const island = (shared[ISLAND] ??= new Island(join(dataDir, "ilha.json")));
+    const shortcuts = (shared[SHORTCUTS] ??= new Shortcuts());
+    const claude = (shared[CLAUDE] ??= new ClaudeWatch(join(dataDir, "claude.json")));
     const { isExposed, markExposed } = createExposure(pool);
     const guard = createGuard(isExposed);
-    registerDoor(api, hub, island, "/astro/pc", process.env["ASTRO_TAILSCALE_SOCKET"] ?? "/run/tailscale/tailscaled.sock");
+    registerDoor(api, hub, island, "/astro/pc", process.env["ASTRO_TAILSCALE_SOCKET"] ?? "/run/tailscale/tailscaled.sock", shortcuts);
 
     // Só a página do dono. Ligá-la põe a memória em texto simples no PC, e por isso não vem ligada.
     api.registerGatewayMethod("astro.pc.copy.get", ({ respond }) => respond(true, copy.view), { scope: "operator.admin" });
@@ -75,6 +83,9 @@ export default definePluginEntry({
       island.show(shown);
       respond(true, {});
     }, { scope: "operator.admin" });
+
+    // O atalho que o PC acabou de receber. Só a página do dono o tira, e só uma vez.
+    api.registerGatewayMethod("astro.shortcut.take", ({ respond }) => respond(true, shortcuts.take()), { scope: "operator.admin" });
 
     api.registerTool({
       contextVersion: 2,
@@ -115,6 +126,16 @@ export default definePluginEntry({
         scheduler.schedule({
           id: "copia", delayMs: 30_000, everyMs: COPY_MS,
           run: async () => { if (!isStopped()) await copy.send(scheduler.signal); },
+        });
+        scheduler.schedule({
+          id: "claude", delayMs: CLAUDE_MS, everyMs: CLAUDE_MS,
+          run: async () => {
+            if (!hub.online || isStopped()) return;
+            const seen = await hub.call("claude", {}, 20_000, scheduler.signal).catch(() => undefined);
+            for (const text of claude.read(seen)) {
+              await askAlert({ title: "Claude Code", text, spoken: text }).catch((error: unknown) => api.logger.warn(`astro-pc: aviso não enviado: ${String(error)}`));
+            }
+          },
         });
         scheduler.schedule({
           id: "rede", delayMs: 2 * 60_000, everyMs: NETWORK_MS,

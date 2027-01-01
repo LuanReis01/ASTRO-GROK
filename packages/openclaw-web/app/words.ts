@@ -39,6 +39,7 @@ const APPROVALS: Readonly<Record<string, string>> = {
 /** Quando a mesma ferramenta faz coisas muito diferentes, a pergunta tem de dizer qual. */
 const BY_ACTION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   astro_notes: { create: "Criar esta nota?", append: "Acrescentar isto à nota?", edit: "Mudar esta nota?", move: "Mudar o nome desta nota?", remove: "Apagar esta nota?", restore: "Recuperar esta nota?" },
+  astro_pc: { mkdir: "Criar esta pasta no PC?", write: "Criar este arquivo no PC?", save: "Guardar isto no PC?", move: "Mover isto no PC?" },
   astro_improvements: { approve: "Aprovar esta melhoria do ASTRO, para o Claude construir?", install: "Instalar esta atualização do ASTRO?" },
 };
 

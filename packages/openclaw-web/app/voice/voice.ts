@@ -276,6 +276,37 @@ export class Voice {
     this.#suspend();
   }
 
+  /**
+   * Atalho do teclado: ouve o pedido sem esperar pela palavra. Não muda a voz nem o jeito de falar.
+   * Se a escuta estiver desligada, liga-a primeiro.
+   */
+  async call(): Promise<void> {
+    const { mode } = this.#state;
+    if (mode === "off" || mode === "blocked") {
+      this.#called = true;
+      await this.start();
+      return;
+    }
+    if (mode === "starting" || mode === "elsewhere") {
+      this.#called = true;
+      return;
+    }
+    if (this.#turn.sure) return;
+    this.#mouth?.pause();
+    this.#chime();
+    this.#take(this.#turn.begin());
+  }
+
+  /** Atalho do teclado: cala a fala e o pedido em curso, e deixa a escuta como estava. */
+  hush(): void {
+    this.#mouth?.quiet();
+    const current = this.#asked;
+    this.#forget();
+    if (current) void this.#store.halt(current.id);
+    else if (this.#store.get().run) void this.#store.stop();
+    this.#settle();
+  }
+
   /** Enquanto se treina a voz, nenhuma janela deste navegador responde ao que se diz. */
   pause(): void {
     this.#windows.postMessage("pausa");

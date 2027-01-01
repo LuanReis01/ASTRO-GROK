@@ -6,6 +6,7 @@ autorizado.json, na sua pasta. Não abre portas, não precisa de administrador e
   .\astro-pc.ps1 -Autorizar      Escolhe numa janela as aplicações que o ASTRO pode abrir e fechar
   .\astro-pc.ps1 -RedeDeCasa     Diz ao ASTRO que a rede onde o PC está agora é a de casa, a única que ele vê
   .\astro-pc.ps1 -VerIlha        Mostra, durante uns segundos, a ilha que aparece no topo do ecrã quando se fala com o ASTRO
+  .\astro-pc.ps1 -VerJanela      Mostra a janela flutuante, que não tira o foco
   .\astro-pc.ps1 -Remover
 Guia: infra/windows/pc/agir-no-pc.md
 #>
@@ -17,6 +18,7 @@ param(
   [Parameter(Mandatory, ParameterSetName = 'RedeDeCasa')][switch]$RedeDeCasa,
   [Parameter(Mandatory, ParameterSetName = 'Remover')][switch]$Remover,
   [Parameter(Mandatory, ParameterSetName = 'VerIlha')][switch]$VerIlha,
+  [Parameter(Mandatory, ParameterSetName = 'VerJanela')][switch]$VerJanela,
   # Uma pasta onde guardar o desenho de cada estado.
   [Parameter(ParameterSetName = 'VerIlha')][string]$Imagens,
   [string]$Base = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) (Join-Path 'ASTRO' 'pc')),
@@ -986,6 +988,17 @@ function Invoke-Escrever($P) {
   [ordered]@{ created = $onde.Mostrado }
 }
 
+function Invoke-Pasta($P) {
+  $onde = Resolve-Caminho $P.path
+  if ($onde.Raiz) { throw 'Falta o nome da pasta no caminho.' }
+  if (Test-Path -LiteralPath $onde.Completo) { throw 'Já existe algo com esse nome, e não o substituo.' }
+  New-PastaDe $onde.Completo
+  $null = [IO.Directory]::CreateDirectory($onde.Completo)
+  if (-not (Test-Path -LiteralPath $onde.Completo -PathType Container)) { throw 'Não consegui criar a pasta.' }
+  if (@(Get-ChildItem -LiteralPath $onde.Completo -Force).Count) { throw 'Já existe algo com esse nome, e não o substituo.' }
+  [ordered]@{ created = $onde.Mostrado }
+}
+
 # Junta os pedaços à parte e só no fim, com tudo conferido, o ficheiro aparece na pasta da pessoa.
 function Invoke-Guardar($P) {
   $onde = Resolve-Caminho $P.path
@@ -1091,6 +1104,71 @@ function Invoke-Reciclar($P) {
   [ordered]@{ in_recycle_bin = $onde.Mostrado }
 }
 
+function Get-UltimaLinha([string]$Caminho) {
+  $ficheiro = [IO.File]::Open($Caminho, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+  try {
+    if ($ficheiro.Length -eq 0) { return $null }
+    $tomar = [Math]::Min(8000, $ficheiro.Length)
+    $null = $ficheiro.Seek(-$tomar, [IO.SeekOrigin]::End)
+    $bytes = New-Object byte[] $tomar
+    $null = $ficheiro.Read($bytes, 0, $tomar)
+    $linhas = @($Utf8.GetString($bytes) -split "`n" | Where-Object { $_.Trim() })
+    # Se o pedaço começou a meio de uma linha, essa linha não serve.
+    if ($tomar -lt $ficheiro.Length -and $linhas.Count) { $linhas = @($linhas | Select-Object -Skip 1) }
+    if ($linhas.Count) { $linhas[-1] } else { $null }
+  } finally { $ficheiro.Dispose() }
+}
+
+function Get-TipoClaude([string]$Linha) {
+  if (-not $Linha) { return $null }
+  try { [string](($Linha | ConvertFrom-Json).type) } catch { $null }
+}
+
+function Test-ClaudeVivo {
+  foreach ($um in @(Get-Process -ErrorAction SilentlyContinue)) {
+    if ($um.ProcessName -match '^(claude|claude-code)$') { return $true }
+  }
+  if ($NoWindows) {
+    foreach ($um in @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)) {
+      if ($um.CommandLine -and $um.CommandLine -match 'claude-code|\\claude\.exe|/claude |claude-code-linux') { return $true }
+    }
+  }
+  $false
+}
+
+function Get-ProjetoClaude([string]$Pasta) {
+  $nome = ($Pasta -replace '^-+', '')
+  $ultimo = @($nome -split '[-_]')[-1]
+  if ($ultimo -and $ultimo -match '^[\p{L}\p{N} ._-]{1,80}$') { $ultimo } else { 'Claude' }
+}
+
+# Só o estado: a trabalhar, à espera da pessoa, ou acabou. O texto da sessão não sai daqui.
+function Invoke-Claude {
+  $vivo = Test-ClaudeVivo
+  $raiz = Join-Path $HOME '.claude/projects'
+  $sessoes = @()
+  if (Test-Path -LiteralPath $raiz) {
+    foreach ($pasta in @(Get-ChildItem -LiteralPath $raiz -Directory -ErrorAction SilentlyContinue)) {
+      $projeto = Get-ProjetoClaude $pasta.Name
+      foreach ($ficheiro in @(Get-ChildItem -LiteralPath $pasta.FullName -Filter '*.jsonl' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 2)) {
+        $idade = ([DateTime]::UtcNow - $ficheiro.LastWriteTimeUtc).TotalSeconds
+        if ($idade -gt 6 * 3600) { continue }
+        $tipo = Get-TipoClaude (Get-UltimaLinha $ficheiro.FullName)
+        $estado = if ($vivo -and $idade -lt 20) { 'running' }
+          elseif ($vivo -and $tipo -eq 'assistant') { 'waiting' }
+          elseif (-not $vivo) { 'done' }
+          else { 'running' }
+        $id = ($ficheiro.BaseName -replace '[^\w.-]', '')
+        if ($id.Length -gt 80) { $id = $id.Substring(0, 80) }
+        if (-not $id) { continue }
+        $sessoes += [ordered]@{ id = $id; project = $projeto; state = $estado }
+      }
+    }
+  }
+  if ($vivo -and -not $sessoes.Count) { $sessoes = @([ordered]@{ id = 'processo'; project = 'Claude'; state = 'running' }) }
+  [ordered]@{ running = [bool]$vivo; sessions = [object[]]$sessoes }
+}
+
 function Invoke-Tarefa($P, [scriptblock]$Continua) {
   $tarefa = @(Get-ChildItem -LiteralPath $Tarefas -Filter '*.ps1' | Where-Object { (Get-Simples $_.BaseName) -eq (Get-Simples $P.target) })
   if ($tarefa.Count -ne 1) { throw "$($P.target) não é uma tarefa autorizada." }
@@ -1138,6 +1216,8 @@ function Invoke-Acao([string]$Acao, $P, [scriptblock]$Continua) {
     'app_volume' { Invoke-SomDe $P; break }
     'lock' { Initialize-Janelas; if (-not [Astro.Janelas]::LockWorkStation()) { throw 'O Windows não bloqueou a tela.' }; [ordered]@{ locked = $true }; break }
     'write' { Invoke-Escrever $P; break }
+    'mkdir' { Invoke-Pasta $P; break }
+    'claude' { Invoke-Claude; break }
     'save' { Invoke-Guardar $P; break }
     'mirror' { Invoke-Copia $P; break }
     'move' { Invoke-Mover $P; break }
@@ -1376,6 +1456,213 @@ function Show-Ilha([string]$Pasta) {
   $ilha.Janela.Close()
 }
 
+# --- A janela flutuante e os atalhos ------------------------------------------
+
+function New-Janela {
+  Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+  if (-not ('Astro.Solta' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+namespace Astro {
+  public static class Solta {
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr z, int x, int y, int l, int a, uint f);
+    [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
+    [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
+    // Não aparece no Alt+Tab (0x80) e nunca fica com o foco (0x08000000). Os cliques ficam, para se poder arrastar.
+    public static void Por(IntPtr h) { SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x80 | 0x08000000); }
+    public static bool Esta(IntPtr h) { return (GetWindowLong(h, -20) & 0x08000080) == 0x08000080; }
+    public static void Subir(IntPtr h) { SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x0013); }
+  }
+}
+'@
+  }
+  $janela = [Windows.Markup.XamlReader]::Parse(@'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  Title="ASTRO" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False"
+  ShowActivated="False" Focusable="False" ResizeMode="NoResize" SizeToContent="WidthAndHeight" Left="40" Top="80">
+  <Border CornerRadius="22" Background="#070506" BorderBrush="#2A2220" BorderThickness="1" Padding="14,10,18,10" MinWidth="168">
+    <StackPanel>
+      <TextBlock x:Name="Nome" Text="ASTRO" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" FontWeight="SemiBold" Foreground="#F6F1EE"/>
+      <TextBlock x:Name="Estado" Text="À espera" Margin="0,2,0,0" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="#B5A7A3"/>
+    </StackPanel>
+  </Border>
+</Window>
+'@)
+  $punho = (New-Object Windows.Interop.WindowInteropHelper $janela).EnsureHandle()
+  [Astro.Solta]::Por($punho)
+  $janela.add_MouseLeftButtonDown({ try { $this.DragMove() } catch { } })
+  @{ Janela = $janela; Punho = $punho; Estado = $janela.FindName('Estado') }
+}
+
+function Set-Janela($Janela, [string]$Modo, [string]$Texto) {
+  $dito = switch -CaseSensitive ($Modo) {
+    'hearing' { 'Ouvindo…' }
+    'thinking' { 'Pensando…' }
+    'speaking' { if ($Texto) { $Texto } else { 'Falando' } }
+    'asks' { 'Precisa de você' }
+    default { 'À espera' }
+  }
+  if ($dito.Length -gt 80) { $dito = $dito.Substring(0, 77) + '…' }
+  $Janela.Estado.Text = $dito
+}
+
+function Read-LugarJanela([string]$Ficheiro) {
+  if (-not (Test-Path -LiteralPath $Ficheiro)) { return $null }
+  try { [IO.File]::ReadAllText($Ficheiro, $Utf8) | ConvertFrom-Json } catch { $null }
+}
+
+function Save-LugarJanela($Janela, [string]$Ficheiro) {
+  $area = [Windows.SystemParameters]::WorkArea
+  $x = [math]::Max($area.Left, [math]::Min($Janela.Janela.Left, $area.Right - 80))
+  $y = [math]::Max($area.Top, [math]::Min($Janela.Janela.Top, $area.Bottom - 40))
+  [IO.File]::WriteAllText($Ficheiro, (ConvertTo-Json @{ left = [int]$x; top = [int]$y } -Compress), $Utf8)
+}
+
+function Test-AstroAberto {
+  $perfil = Join-Path $env:LOCALAPPDATA 'ASTRO\navegador'
+  foreach ($nome in 'msedge', 'chrome') {
+    foreach ($um in @(Get-Process -Name $nome -ErrorAction SilentlyContinue)) {
+      if ($um.MainWindowHandle -eq [IntPtr]::Zero) { continue }
+      try {
+        $linha = (Get-CimInstance Win32_Process -Filter "ProcessId=$($um.Id)").CommandLine
+        if ($linha -and $linha.Contains($perfil)) { return $um }
+      } catch { }
+    }
+  }
+  $null
+}
+
+function Open-Astro([string]$Endereco, [switch]$Frente) {
+  $url = $null
+  if (-not [Uri]::TryCreate($Endereco, 'Absolute', [ref]$url) -or $url.Scheme -ne 'https') { return }
+  $perfil = Join-Path $env:LOCALAPPDATA 'ASTRO\navegador'
+  $aberto = Test-AstroAberto
+  if ($aberto) {
+    if ($Frente) {
+      if (-not ('Astro.Frente' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+namespace Astro {
+  public static class Frente {
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  }
+}
+'@
+      }
+      [Astro.Frente]::ShowWindow($aberto.MainWindowHandle, 9) | Out-Null
+      [Astro.Frente]::SetForegroundWindow($aberto.MainWindowHandle) | Out-Null
+    }
+    return
+  }
+  $navegador = @(
+    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+    "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
+    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+  ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+  if (-not $navegador) { return }
+  $argumentos = "--app=$Endereco --user-data-dir=`"$perfil`" --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check"
+  Start-Process -FilePath $navegador -ArgumentList $argumentos
+}
+
+function Send-Atalho($E, [string]$Acao) {
+  try { $null = Send-Pedido $E.Cliente "$($E.Endereco)pc/atalho" @{ action = $Acao } $E.Cabecalhos } catch { }
+}
+
+function Step-Janela($E) {
+  if ($E.Pedido) {
+    if (-not $E.Pedido.IsCompleted) { return }
+    $pedido = $E.Pedido; $E.Pedido = $null
+    try {
+      $resposta = $pedido.GetAwaiter().GetResult()
+      try {
+        if ([int]$resposta.StatusCode -eq 200) {
+          $veio = [Text.Encoding]::UTF8.GetString($resposta.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()) | ConvertFrom-Json
+          Set-Janela $E.Janela ([string]$veio.mode) ([string]$veio.text)
+        }
+      } finally { $resposta.Dispose() }
+      $E.Falhas = 0
+    } catch {
+      $E.Falhas = [math]::Min(5, $E.Falhas + 1)
+      $E.Quando = [DateTime]::UtcNow.AddSeconds([math]::Min(30, [math]::Pow(2, $E.Falhas)))
+    }
+  }
+  if ([DateTime]::UtcNow -lt $E.Quando) { return }
+  $novo = New-Object Net.Http.HttpRequestMessage ([Net.Http.HttpMethod]::Post), "$($E.Endereco)pc/janela"
+  foreach ($nome in $E.Cabecalhos.Keys) { $null = $novo.Headers.TryAddWithoutValidation($nome, $E.Cabecalhos[$nome]) }
+  $novo.Content = New-Object Net.Http.StringContent '{}'
+  $E.Pedido = $E.Cliente.SendAsync($novo)
+}
+
+function Watch-Janela([string]$Endereco, [hashtable]$Cabecalhos, [string]$Base, [string]$Pagina) {
+  $janela = New-Janela
+  $lugar = Read-LugarJanela (Join-Path $Base 'janela.json')
+  if ($lugar -and $lugar.left -ne $null) { $janela.Janela.Left = [double]$lugar.left; $janela.Janela.Top = [double]$lugar.top }
+  $janela.Janela.Show()
+  [Astro.Solta]::Subir($janela.Punho)
+  $ficheiro = Join-Path $Base 'janela.json'
+  $janela.Janela.add_LocationChanged({ Save-LugarJanela $janela $ficheiro }.GetNewClosure())
+  # Ctrl+Alt+A abre, Ctrl+Alt+Espaço fala, Ctrl+Alt+P pára. 0x0003 = Ctrl+Alt.
+  $null = [Astro.Solta]::RegisterHotKey($janela.Punho, 1, 0x0003, 0x41)
+  $null = [Astro.Solta]::RegisterHotKey($janela.Punho, 2, 0x0003, 0x20)
+  $null = [Astro.Solta]::RegisterHotKey($janela.Punho, 3, 0x0003, 0x50)
+  $fonte = [Windows.Interop.HwndSource]::FromHwnd($janela.Punho)
+  $global:AstroJanela = @{ Janela = $janela; Cliente = New-Cliente; Endereco = $Endereco; Cabecalhos = $Cabecalhos; Pagina = $Pagina; Pedido = $null; Falhas = 0; Quando = [DateTime]::MinValue; Hook = $null }
+  if ($fonte) {
+    $global:AstroJanela.Hook = {
+      param($hwnd, $msg, $wParam, $lParam, [ref]$handled)
+      if ($msg -eq 0x0312) {
+        $id = $wParam.ToInt32()
+        if ($id -eq 1) { Open-Astro $global:AstroJanela.Pagina -Frente; Send-Atalho $global:AstroJanela 'open' }
+        elseif ($id -eq 2) {
+          if (-not (Test-AstroAberto)) { Open-Astro $global:AstroJanela.Pagina }
+          Send-Atalho $global:AstroJanela 'talk'
+        }
+        elseif ($id -eq 3) { Send-Atalho $global:AstroJanela 'stop' }
+        $handled = $true
+      }
+      [IntPtr]::Zero
+    }
+    $fonte.AddHook($global:AstroJanela.Hook)
+  }
+  $relogio = New-Object Windows.Threading.DispatcherTimer
+  $relogio.Interval = [TimeSpan]::FromMilliseconds(250)
+  $relogio.add_Tick({ Step-Janela $global:AstroJanela })
+  $relogio.Start()
+  [Windows.Threading.Dispatcher]::Run()
+}
+
+function Open-Janela([string]$Endereco, [hashtable]$Cabecalhos, [string]$Base, [string]$Pagina) {
+  $espaco = [Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()
+  $espaco.ApartmentState = 'STA'; $espaco.ThreadOptions = 'ReuseThread'
+  $espaco.Open()
+  $quem = [PowerShell]::Create()
+  $quem.Runspace = $espaco
+  $guiao = "`$ErrorActionPreference = 'Stop'; Set-StrictMode -Version 2; Add-Type -AssemblyName System.Net.Http; `$Utf8 = New-Object Text.UTF8Encoding `$false; `$NoWindows = `$true`n"
+  foreach ($nome in 'New-Cliente', 'Send-Pedido', 'New-Janela', 'Set-Janela', 'Read-LugarJanela', 'Save-LugarJanela', 'Test-AstroAberto', 'Open-Astro', 'Send-Atalho', 'Step-Janela', 'Watch-Janela') {
+    $guiao += "function $nome {$((Get-Item "function:$nome").Definition)}`n"
+  }
+  $null = $quem.AddScript("param(`$Endereco, `$Cabecalhos, `$Base, `$Pagina)`n$guiao`nWatch-Janela `$Endereco `$Cabecalhos `$Base `$Pagina").AddArgument($Endereco).AddArgument($Cabecalhos).AddArgument($Base).AddArgument($Pagina)
+  @{ Quem = $quem; Vez = $quem.BeginInvoke() }
+}
+
+function Show-Janela {
+  $janela = New-Janela
+  $janela.Janela.Show()
+  [Astro.Solta]::Subir($janela.Punho)
+  $quadro = New-Object Windows.Threading.DispatcherFrame
+  $relogio = New-Object Windows.Threading.DispatcherTimer
+  $relogio.Interval = [TimeSpan]::FromMilliseconds(400)
+  $relogio.add_Tick({ $this.Stop(); $quadro.Continue = $false })
+  $relogio.Start()
+  [Windows.Threading.Dispatcher]::PushFrame($quadro)
+  $j = $janela.Janela
+  ConvertTo-Json @{ visivel = $j.IsVisible; ativa = $j.IsActive; solta = [Astro.Solta]::Esta($janela.Punho); largura = [math]::Round($j.ActualWidth); altura = [math]::Round($j.ActualHeight) } -Compress
+  $janela.Janela.Close()
+}
+
 function Start-Agente {
   $novo = $false
   $unico = New-Object Threading.Mutex $true, "ASTRO.PC.$(($Base -replace '[^\w]', '_'))", ([ref]$novo)
@@ -1389,12 +1676,18 @@ function Start-Agente {
   $espera = 0; $resposta = $null
   # Sem a ilha, o agente faz o resto na mesma.
   $ilha = if ($NoWindows) { try { Open-Ilha $endereco $cabecalhos } catch { Write-Registo "Não consegui abrir a ilha: $($_.Exception.GetBaseException().Message)" } }
+  $janela = if ($NoWindows) { try { Open-Janela $endereco $cabecalhos $Base $endereco } catch { Write-Registo "Não consegui abrir a janela: $($_.Exception.GetBaseException().Message)" } }
   try {
     while ($true) {
       if ($ilha -and $ilha.Vez.IsCompleted) {
         $razao = try { $null = $ilha.Quem.EndInvoke($ilha.Vez); 'acabou' } catch { $_.Exception.GetBaseException().Message }
         Write-Registo "A ilha fechou-se: $razao"
         $ilha = $null
+      }
+      if ($janela -and $janela.Vez.IsCompleted) {
+        $razao = try { $null = $janela.Quem.EndInvoke($janela.Vez); 'acabou' } catch { $_.Exception.GetBaseException().Message }
+        Write-Registo "A janela fechou-se: $razao"
+        $janela = $null
       }
       try {
         $sair = $null -ne $script:Depois
@@ -1426,7 +1719,7 @@ function Start-Agente {
         $feito = @(Invoke-Acao $ordem.action $ordem.params $continua)[-1]
         $resposta = @{ id = $ordem.id; ok = $true; result = $feito }
         # De poucos em poucos minutos, ou a cada pedaço de um documento, encheria o registo.
-        $calado = $ordem.action -cin 'vitals', 'network' -or ($ordem.action -ceq 'fetch' -and $ordem.params.offset) -or ($ordem.action -ceq 'save' -and -not $feito.Contains('created'))
+        $calado = $ordem.action -cin 'vitals', 'network', 'claude' -or ($ordem.action -ceq 'fetch' -and $ordem.params.offset) -or ($ordem.action -ceq 'save' -and -not $feito.Contains('created'))
         if (-not $calado) { Write-Registo "Feito: $($ordem.action) $alvo" }
       } catch {
         $script:Depois = $null
@@ -1590,6 +1883,12 @@ if ($RedeDeCasa) {
 if ($VerIlha) {
   if (-not $NoWindows) { throw 'Só no Windows.' }
   Show-Ilha $Imagens
+  return
+}
+
+if ($VerJanela) {
+  if (-not $NoWindows) { throw 'Só no Windows.' }
+  Show-Janela
   return
 }
 

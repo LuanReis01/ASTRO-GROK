@@ -170,6 +170,30 @@ describe("agir no PC, com um OpenClaw real e o agente real", { timeout: 180_000,
     assert.match(await undo(yes, "pc"), /não se desfaz.*Reciclagem/, "criar um ficheiro não se desfaz às escondidas: apagar pede o PIN");
   });
 
+  test("criar uma pasta pede autorização, mostra o caminho e nunca substitui", async () => {
+    const wanted = { action: "mkdir", path: "Documentos/Pasta Nova" };
+    await ask(no, wanted);
+    assert.ok(!existsSync(join(docs, "Pasta Nova")));
+    assert.match(app!.approvals.at(-1)!.description, /Documentos\/Pasta Nova/);
+    await ask(yes, wanted);
+    assert.ok(existsSync(join(docs, "Pasta Nova")));
+    assert.match(await ask(yes, wanted), /não o substituo/);
+    assert.match(await ask(yes, { action: "mkdir", path: "Documentos" }), /Falta o nome da pasta/);
+    assert.match(await ask(yes, { action: "mkdir", path: "Outra/Pasta" }), /pasta autorizada/);
+    assert.match(await ask(yes, { action: "mkdir", path: "Documentos/../fora" }), /não é válido|pasta autorizada/);
+    assert.ok(!existsSync(join(home, "fora")));
+  });
+
+  test("o estado do Claude Code no PC não leva o texto da sessão", async () => {
+    const pasta = join(home, ".claude", "projects", "-tmp-ASTRO");
+    mkdirSync(pasta, { recursive: true });
+    writeFileSync(join(pasta, "sessao.jsonl"), `${JSON.stringify({ type: "assistant", message: { text: "SEGREDO DA SESSAO" } })}\n`);
+    const answer = await ask(no, { action: "claude" });
+    assert.match(answer, /running/);
+    assert.match(answer, /ASTRO/);
+    assert.doesNotMatch(answer, /SEGREDO DA SESSAO/);
+  });
+
   test("abre um PDF do PC como documento da conversa, aos pedaços, e recusa o que não é o que parece", async () => {
     const pages = Array.from({ length: 180 }, (_, i) => [`Pagina ${i + 1}: total 42 euros.`, ...Array.from({ length: 60 }, (_, n) => `linha ${n} ${"x".repeat(50)}`)]);
     const pdf = makePdf(pages);
@@ -316,5 +340,30 @@ describe("agir no PC, com um OpenClaw real e o agente real", { timeout: 180_000,
     assert.equal((await look()).view!.mode, "");
     assert.doesNotMatch(gw.log(), /Não chove/);
     assert.match(await ask(yes, { action: "island", on: true }), /island[^a-z]+true/);
+  });
+
+  test("a janela lê o estado sem tirar a vez à ilha, e o atalho só a página do dono o tira", async () => {
+    const key = Buffer.from(/<SS N="Password">([0-9a-f]+)</.exec(readFileSync(join(base, "acesso.xml"), "utf8"))![1]!, "hex").toString("utf16le");
+    const post = (path: string, body: object, bearer = key) =>
+      fetch(`http://127.0.0.1:${gw.port}/astro/pc/${path}`, { method: "POST", headers: { authorization: `Bearer ${bearer}` }, body: JSON.stringify(body) });
+    assert.equal((await post("janela", {}, "uma-chave-inventada-qualquer")).status, 401);
+    assert.equal((await post("atalho", { action: "talk" }, "uma-chave-inventada-qualquer")).status, 401);
+    const owner = await connect(yes);
+    await owner.request("astro.island.put", { mode: "hearing", text: "Ouvindo…" });
+    const seen = await post("janela", {});
+    assert.equal(seen.status, 200);
+    const view = await seen.json() as { v: string; mode: string; text: string };
+    assert.deepEqual({ mode: view.mode, text: view.text }, { mode: "hearing", text: "Ouvindo…" });
+    const waiting = post("ilha", { v: view.v });
+    const peek = await post("janela", {});
+    assert.equal((await peek.json() as { mode: string }).mode, "hearing");
+    await owner.request("astro.island.put", { mode: "thinking", text: "Pensando…" });
+    assert.equal((await (await waiting).json() as { mode: string }).mode, "thinking");
+    assert.equal((await post("atalho", { action: "exec" })).status, 400);
+    assert.equal((await post("atalho", { action: "talk" })).status, 204);
+    assert.deepEqual(await owner.request("astro.shortcut.take", {}), { action: "talk" });
+    assert.deepEqual(await owner.request("astro.shortcut.take", {}), {});
+    const guest = await pair(gw, { limited: true });
+    try { await assert.rejects(guest.request("astro.shortcut.take", {}), /scope|admin/); } finally { guest.close(); }
   });
 });

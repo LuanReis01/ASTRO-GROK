@@ -12,8 +12,8 @@ O ASTRO deve trabalhar com ficheiros, aplicações e tarefas do PC do dono, e ac
 
 | Nível | Ações |
 | --- | --- |
-| 1 | Estado, [saúde do PC](0036-saude-do-pc.md), listar e procurar ficheiros, ler texto, [abrir um documento](#documentos), abrir, fechar uma aplicação, volume (geral ou de uma aplicação) e música, mudar uma janela, bloquear |
-| 2, com autorização | Criar um ficheiro de texto, [guardar um documento](#documentos), mover ou mudar o nome, correr uma tarefa, suspender, reiniciar, desligar |
+| 1 | Estado, [saúde do PC](0036-saude-do-pc.md), listar e procurar ficheiros, ler texto, [abrir um documento](#documentos), abrir, fechar uma aplicação, volume (geral ou de uma aplicação) e música, mudar uma janela, bloquear, estado do Claude Code |
+| 2, com autorização | Criar um ficheiro de texto, criar uma pasta vazia, [guardar um documento](#documentos), mover ou mudar o nome, correr uma tarefa, suspender, reiniciar, desligar |
 | 3, reforçada | Mandar para a Reciclagem |
 
 - **Uma janela muda-se pelo nome da aplicação**, através do próprio Windows, e não com teclas, que iriam parar à janela errada. Depois de cada mudança, o agente confirma no Windows e, se a janela não ficou como pedido, di-lo. "Esta janela" é a que está à frente, sem contar com a página do ASTRO.
