@@ -459,6 +459,19 @@ namespace Astro {
       }
       return new Dictionary<string, string>(vistos);
     }
+    /// Os nomes que se souberem dentro do tempo. Em fios próprios: os do .NET são os mesmos com que o agente fala com o ASTRO, e com muitos aparelhos ele ficava à espera.
+    public static Dictionary<string, string> Nomes(string[] ips, int ms) {
+      var nomes = new ConcurrentDictionary<string, string>();
+      var todas = new List<Thread>();
+      var fim = DateTime.UtcNow.AddMilliseconds(ms);
+      foreach (string um in ips) {
+        string ip = um;
+        var t = new Thread(() => { try { string n = Dns.GetHostEntry(ip).HostName; if (!String.IsNullOrEmpty(n) && n != ip) nomes[ip] = n.Split('.')[0]; } catch (Exception) { } }, 262144);
+        t.IsBackground = true; t.Start(); todas.Add(t);
+      }
+      foreach (var t in todas) t.Join(Math.Max(1, (int)(fim - DateTime.UtcNow).TotalMilliseconds));
+      return new Dictionary<string, string>(nomes);
+    }
   }
 }
 '@
@@ -531,20 +544,6 @@ function Get-Apresentacoes([string]$Meu, [string[]]$Vivos) {
   $lidas
 }
 
-function Get-Nomes([string[]]$Ips) {
-  $pedidos = @{}
-  foreach ($ip in $Ips) { $pedidos[$ip] = [Net.Dns]::GetHostEntryAsync($ip) }
-  $limite = [DateTime]::UtcNow.AddSeconds(6)
-  $nomes = @{}
-  foreach ($ip in $Ips) {
-    try {
-      $falta = [int][math]::Max(1, ($limite - [DateTime]::UtcNow).TotalMilliseconds)
-      if ($pedidos[$ip].Wait($falta)) { $nome = $pedidos[$ip].Result.HostName; if ($nome -and $nome -ne $ip) { $nomes[$ip] = ($nome -split '\.')[0] } }
-    } catch { continue }
-  }
-  $nomes
-}
-
 # O que o router diz da ligação à internet, pela interface normalizada (UPnP IGD). Não pede senha, e aqui só se lê.
 function Get-EstadoRouter($Apresentacao, [string]$Ip) {
   foreach ($servico in $Apresentacao.Xml.SelectNodes("//*[local-name()='service']")) {
@@ -577,11 +576,11 @@ function Get-RedeDeCasa([string]$Casa) {
   $vivos = [Astro.Rede]::Perguntar($rede.Placa, [string[]]@(Get-Vizinhanca $rede))
   $vivos[$rede.Router] = $Casa
   $ips = [string[]]@($vivos.Keys)
-  $nomes = Get-Nomes $ips
+  $nomes = [Astro.Rede]::Nomes($ips, 6000)
   $falam = Get-Apresentacoes $rede.Meu $ips
   $todos = @(foreach ($ip in $ips) {
     $um = [ordered]@{ ip = $ip; mac = $vivos[$ip] }
-    if ($nomes[$ip]) { $um.name = $nomes[$ip] }
+    if ($nomes.ContainsKey($ip)) { $um.name = $nomes[$ip] }
     if ($falam[$ip]) {
       $nome = $falam[$ip].Xml.SelectSingleNode("//*[local-name()='device']/*[local-name()='friendlyName']")
       $modelo = $falam[$ip].Xml.SelectSingleNode("//*[local-name()='device']/*[local-name()='modelName']")
@@ -614,7 +613,7 @@ function Invoke-Rede($P) {
     Initialize-Rede
     $quem = [PowerShell]::Create()
     $guiao = "`$ErrorActionPreference = 'Stop'; Set-StrictMode -Version 2; Add-Type -AssemblyName System.Net.Http; `$Utf8 = New-Object Text.UTF8Encoding `$false`n"
-    foreach ($nome in 'Get-Redes', 'Get-Vizinhanca', 'Get-Apresentacoes', 'Get-Nomes', 'Get-EstadoRouter', 'Get-RedeDeCasa') { $guiao += "function $nome {$((Get-Item "function:$nome").Definition)}`n" }
+    foreach ($nome in 'Get-Redes', 'Get-Vizinhanca', 'Get-Apresentacoes', 'Get-EstadoRouter', 'Get-RedeDeCasa') { $guiao += "function $nome {$((Get-Item "function:$nome").Definition)}`n" }
     $null = $quem.AddScript("param(`$Casa)`n$guiao`nGet-RedeDeCasa `$Casa").AddArgument($casa)
     $script:Olhar = @{ Quem = $quem; Vez = $quem.BeginInvoke() }
   }
