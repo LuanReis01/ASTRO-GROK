@@ -4,6 +4,7 @@ import { Alerts } from "./alerts.ts";
 import { App, openFromAlert } from "./App.tsx";
 import { Fresh, nothingTyped } from "./fresh.ts";
 import { startIsland } from "./island.ts";
+import { startShortcuts } from "./shortcuts.ts";
 import { Store } from "./store.ts";
 import { fitKeyboard } from "./viewport.ts";
 import { Enrol } from "./voice/enrol.ts";
@@ -30,6 +31,7 @@ store.watch(() => {
   if (link === "online" && before !== "online") void fresh.check();
 });
 startIsland(store, voice);
+startShortcuts(store, voice);
 void store.start();
 void alerts.start();
 voice.restore();

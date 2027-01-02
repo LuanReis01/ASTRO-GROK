@@ -32,7 +32,9 @@ export const ACTIONS: Readonly<Record<string, Spec>> = {
   app_volume: { needs: ["target", "volume"] },
   lock: { needs: [] },
   island: { needs: ["on"] },
+  claude: { needs: [], outside: true },
   write: { needs: ["path", "content"], approved: true },
+  mkdir: { needs: ["path"], approved: true },
   save: { needs: ["document", "path"], approved: true },
   move: { needs: ["path", "to"], approved: true },
   run: { needs: ["target"], approved: true, outside: true, timeoutMs: 130_000 },
@@ -79,7 +81,7 @@ export function undoOf(hub: Pick<Hub, "call">, action: string, params: Params, r
       return { what, why: params["place"] === "front" ? "só passou para a frente." : UNKNOWN };
     }
     case "move": return { what: `mover ${String(result["moved"])} para ${String(result["to"])}`, undo: back("move", { path: result["to"], to: result["moved"] }) };
-    case "write": case "save": return { what: `criar ${String(result["created"])}`, why: "peça para mandar o arquivo para a Reciclagem." };
+    case "write": case "save": case "mkdir": return { what: `criar ${String(result["created"])}`, why: "peça para mandar para a Reciclagem." };
     case "recycle": return { what: `mandar para a Reciclagem ${String(result["in_recycle_bin"])}`, why: "a pessoa pode restaurar na Reciclagem do Windows." };
     case "open": return { what: `abrir ${target}`, why: "se for uma aplicação, dá para fechar com close." };
     case "close": return { what: `fechar ${target}`, why: "dá para abrir de novo com open." };
@@ -115,7 +117,7 @@ export function createTool(hub: Hub, session: Conversation, health?: Pick<Health
       + "health: porque está lento, com o processador, a memória, os discos e o que mais gasta. "
       + "list: conteúdo de uma pasta, ou procura por nome com search. read: lê um ficheiro de texto, ou abre um PDF, Word, Excel ou foto. open: abre uma aplicação, um site da lista ou um ficheiro. close: fecha uma aplicação. "
       + "sound: volume geral e música. playing: o que está tocando. clipboard: o texto que a pessoa copiou. app_volume: volume de uma só aplicação. "
-      + "window: muda a janela de uma aplicação, ou a que está à frente, sem target. left e right: metade do ecrã. front: traz para a frente. monitor: passa para outro monitor. lock: bloqueia. island: mostra ou esconde o ASTRO no topo do ecrã. write: cria um ficheiro de texto novo. save: guarda no PC um documento desta conversa ou feito por você. move: move ou muda o nome. run: corre uma tarefa da lista. suspend, restart, shutdown. recycle: manda para a Reciclagem. "
+      + "window: muda a janela de uma aplicação, ou a que está à frente, sem target. left e right: metade do ecrã. front: traz para a frente. monitor: passa para outro monitor. lock: bloqueia. island: mostra ou esconde o ASTRO no topo do ecrã. claude: se o Claude Code neste PC está trabalhando, parado à espera da pessoa, ou acabou. write: cria um ficheiro de texto novo. mkdir: cria uma pasta vazia. save: guarda no PC um documento desta conversa ou feito por você. move: move ou muda o nome. run: corre uma tarefa da lista. suspend, restart, shutdown. recycle: manda para a Reciclagem. "
       + "Não clica, não escreve nas aplicações e não corre comandos.",
     parameters: {
       type: "object", additionalProperties: false, required: ["action"],

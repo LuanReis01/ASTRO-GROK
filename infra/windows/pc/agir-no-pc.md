@@ -1,6 +1,6 @@
 # Deixar o ASTRO agir no PC
 
-Depois disto podes dizer "abre o Discord", "procura a fatura da luz", "põe o volume a 30", "minimiza o Spotify", "põe o Chrome no segundo monitor", "baixa só o som do Discord", "bloqueia o PC", "que música é esta?", "traduz o que copiei", "lê o PDF da luz que está nas Transferências", "guarda essa carta em Documentos" ou "porque é que o PC está lento?". Se não era isso, diz "desfaz isso". O ASTRO avisa sozinho quando o disco ou a memória estão quase cheios; para parar, diz "não me avises do PC". Criar, guardar e mover ficheiros, correr tarefas, suspender e desligar pedem sempre a tua autorização. O ASTRO não clica, não escreve nas aplicações e não corre comandos.
+Depois disto podes dizer "abre o Discord", "procura a fatura da luz", "põe o volume a 30", "minimiza o Spotify", "põe o Chrome no segundo monitor", "baixa só o som do Discord", "bloqueia o PC", "que música é esta?", "traduz o que copiei", "lê o PDF da luz que está nas Transferências", "guarda essa carta em Documentos", "cria a pasta Contas em Documentos" ou "porque é que o PC está lento?". Se não era isso, diz "desfaz isso". O ASTRO avisa sozinho quando o disco ou a memória estão quase cheios; para parar, diz "não me avises do PC". Também avisa quando o Claude Code neste PC acaba ou precisa de ti. Criar pastas, criar, guardar e mover ficheiros, correr tarefas, suspender e desligar pedem sempre a tua autorização. O ASTRO não clica, não escreve nas aplicações e não corre comandos.
 
 ## Instalar
 
@@ -34,6 +34,20 @@ Quando falas com o ASTRO e a janela dele não está à frente, aparece em cima, 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\ASTRO\pc\astro-pc.ps1" -VerIlha
 ```
+
+## A janela flutuante e os atalhos
+
+Enquanto o agente está aberto, há uma janela pequena com o estado do ASTRO. Arrasta-se e não tira o foco. Para a veres sem o agente:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\ASTRO\pc\astro-pc.ps1" -VerJanela
+```
+
+Os atalhos, com o agente aberto:
+
+- **Ctrl+Alt+A** abre o ASTRO.
+- **Ctrl+Alt+Espaço** começa a ouvir o pedido.
+- **Ctrl+Alt+P** cala a fala e o que estiver a ser feito.
 
 ## A cópia da memória
 

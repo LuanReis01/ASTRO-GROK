@@ -18,7 +18,7 @@ const powershell = (...args: string[]) =>
   execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", ...args], { encoding: "utf8", stdio: "pipe" });
 
 /** O que só o Windows tem. O resto do agente está em tests/integration/memory/pc.test.ts. Não bloqueia, não suspende e não desliga. */
-describe("o agente do PC no Windows PowerShell 5.1", { skip: process.platform !== "win32", timeout: 120_000 }, () => {
+describe("o agente do PC no Windows PowerShell 5.1", { skip: process.platform !== "win32", timeout: 180_000 }, () => {
   const home = mkdtempSync(join(tmpdir(), "astro pc "));
   const base = join(home, "agente");
   const docs = join(home, "docs");
@@ -37,6 +37,8 @@ describe("o agente do PC no Windows PowerShell 5.1", { skip: process.platform !=
       seen.push(v!);
       return void res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(JSON.stringify(await island.next(v, new AbortController().signal)));
     }
+    if (req.url === "/astro/pc/janela") return void res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(JSON.stringify(island.view));
+    if (req.url === "/astro/pc/atalho") return void res.writeHead(204).end();
     const order = leaving ? undefined : await hub.next(answer ?? undefined, new AbortController().signal);
     if (!order) return void res.writeHead(204).end();
     res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(JSON.stringify(order));
@@ -56,7 +58,7 @@ describe("o agente do PC no Windows PowerShell 5.1", { skip: process.platform !=
     const list = JSON.parse(powershell("-Command", `[Console]::OutputEncoding = New-Object Text.UTF8Encoding; ConvertTo-Json @(Get-StartApps | Where-Object { $_.AppID -like '*WindowsCalculator*' } | ForEach-Object { @{ nome = 'Calculadora'; id = $_.AppID } })`));
     writeFileSync(join(base, "autorizado.json"), JSON.stringify({ pastas: [{ nome: "Documentos", caminho: docs }], aplicacoes: list, sites: [] }));
     powershell("-Command", `New-Object Management.Automation.PSCredential 'http://127.0.0.1:${(server.address() as AddressInfo).port}/astro/', (ConvertTo-SecureString '${key}' -AsPlainText -Force) | Export-Clixml -LiteralPath '${join(base, "acesso.xml")}'`);
-    agent = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", AGENT, "-Base", base], { stdio: ["ignore", "pipe", "pipe"] });
+    agent = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", AGENT, "-Base", base], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, HOME: home } });
     agent.stdout!.on("data", (d) => { output += d; });
     agent.stderr!.on("data", (d) => { output += d; });
     for (let i = 0; i < 100 && !hub.online; i++) await new Promise((ok) => setTimeout(ok, 200));
@@ -81,8 +83,21 @@ describe("o agente do PC no Windows PowerShell 5.1", { skip: process.platform !=
     assert.equal((await act("read", { path: "Documentos/luz ação.txt" }))["text"], "Conta da luz: ação");
     await act("write", { path: "Documentos/Novo/ideia.txt", content: "Olá" });
     assert.equal(readFileSync(join(docs, "Novo", "ideia.txt"), "utf8"), "\uFEFFOlá");
+    await act("mkdir", { path: "Documentos/Pasta Nova" });
+    assert.ok(existsSync(join(docs, "Pasta Nova")));
+    await assert.rejects(act("mkdir", { path: "Documentos/Pasta Nova" }), /não o substituo/);
     await act("move", { path: "Documentos/Novo/ideia.txt", to: "Documentos/ideia ç.txt" });
     assert.ok(existsSync(join(docs, "ideia ç.txt")));
+  });
+  test("diz o estado do Claude Code sem o texto da sessão", async () => {
+    const pasta = join(home, ".claude", "projects", "-tmp-ASTRO");
+    mkdirSync(pasta, { recursive: true });
+    writeFileSync(join(pasta, "sessao.jsonl"), `${JSON.stringify({ type: "assistant", message: { text: "SEGREDO DA SESSAO" } })}\n`);
+    const seen = await act("claude");
+    assert.equal(typeof seen["running"], "boolean");
+    assert.ok(Array.isArray(seen["sessions"]));
+    assert.ok(seen["sessions"].some((one: { project?: string }) => one.project === "ASTRO"), JSON.stringify(seen));
+    assert.doesNotMatch(JSON.stringify(seen), /SEGREDO DA SESSAO/);
   });
   test("traz e guarda um documento inteiro, mesmo aberto noutro programa, e marca o que veio de fora", async () => {
     const file = Buffer.alloc(PIECE * 2 + 7, "conteúdo");
@@ -226,6 +241,13 @@ describe("o agente do PC no Windows PowerShell 5.1", { skip: process.platform !=
     }
     await work;
     assert.doesNotMatch(readFileSync(join(base, "registo.txt"), "utf8"), /ilha/);
+    assert.doesNotMatch(readFileSync(join(base, "registo.txt"), "utf8"), /janela/);
+  });
+
+  test("a janela flutuante aparece sem ficar com o foco", () => {
+    const shown = JSON.parse(powershell("-File", AGENT, "-VerJanela").trim().split("\n").at(-1)!) as { visivel: boolean; ativa: boolean; solta: boolean; largura: number; altura: number };
+    assert.deepEqual([shown.visivel, shown.ativa, shown.solta], [true, false, true], JSON.stringify(shown));
+    assert.ok(shown.largura > 80 && shown.altura > 30, JSON.stringify(shown));
   });
 
   test("a ilha aparece ao centro, em cima, deixa passar os cliques e desaparece", () => {

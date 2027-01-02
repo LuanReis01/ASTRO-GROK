@@ -86,7 +86,8 @@ test("cada ação tem um nível na política, e as que pedem autorização são 
 
 test("recusa ações inventadas, parâmetros a mais e a menos", () => {
   for (const bad of [{ action: "exec" }, { action: "constructor" }, { action: "read" }, { action: "lock", path: "x" }, { action: "move", path: "Documentos/a.txt" }, { action: "sound" },
-    { action: "window" }, { action: "window", place: "left", monitor: 2 }, { action: "window", place: "undo" }, { action: "vitals" }, { action: "app_volume", target: "Spotify" }]) {
+    { action: "window" }, { action: "window", place: "left", monitor: 2 }, { action: "window", place: "undo" }, { action: "vitals" }, { action: "app_volume", target: "Spotify" },
+    { action: "mkdir" }, { action: "claude", path: "x" }]) {
     assert.throws(() => check(bad), JSON.stringify(bad));
   }
 });
