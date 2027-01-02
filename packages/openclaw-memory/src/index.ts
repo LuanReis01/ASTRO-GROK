@@ -1,5 +1,5 @@
 import { bringsOutside, offerErase, personSaid } from "@astro/policy";
-import { createExposure, createLocalEmbedder, createLocalReranker, describeHabit, eraseOwn, Habits, isPast, Memory, mentions, MODEL, offerOwn, offerRecall, offerSkill, Procedures, readOwn, subjectsOf, writeCopy, type Embedder, type Reranker } from "@astro/memory";
+import { contradictionsOf, createExposure, createLocalEmbedder, createLocalReranker, describeHabit, eraseOwn, Habits, isPast, Memory, mentions, MODEL, offerOwn, offerRecall, offerSkill, Procedures, readOwn, subjectsOf, writeCopy, type Embedder, type Reranker } from "@astro/memory";
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
 import pg from "pg";
 import { createGuard } from "./guard.ts";
@@ -30,6 +30,20 @@ const MOST_TALKS = 50;
 
 /** Reinícios em que a conversa perde o contexto anterior. */
 const FRESH = new Set(["new", "reset", "idle", "daily", "deleted"]);
+
+/** O texto da última resposta do assistente, se a houver. */
+function lastAssistant(messages: readonly unknown[]): string | undefined {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const one = messages[i] as { role?: unknown; content?: unknown } | null;
+    if (one?.role !== "assistant") continue;
+    if (typeof one.content === "string" && one.content.trim()) return one.content;
+    if (Array.isArray(one.content)) {
+      const text = one.content.map((part) => typeof part === "object" && part && "text" in part && typeof part.text === "string" ? part.text : "").join("").trim();
+      if (text) return text;
+    }
+  }
+  return undefined;
+}
 
 /** Carrega no primeiro uso, e tenta de novo se falhar. */
 function lazy<T>(load: () => Promise<T>): () => Promise<T> {
@@ -150,16 +164,39 @@ export default definePluginEntry({
     api.registerGatewayMethod("astro.memory.list", async ({ respond }) => {
       try {
         const [{ facts, more }, taught] = await Promise.all([memory.list(), procedures.list()]);
+        const listed = facts.map(({ id, kind, content, source, createdAt, validUntil }) =>
+          ({ id, kind, content, source: source.type, at: createdAt.getTime(), validUntil, past: isPast(validUntil) }));
         respond(true, {
-          facts: facts.map(({ id, kind, content, source, createdAt, validUntil }) =>
-            ({ id, kind, content, source: source.type, at: createdAt.getTime(), validUntil, past: isPast(validUntil) })),
+          facts: listed,
           more, procedures: taught, ready: readyBeside(taught).map(({ asks: _, ...one }) => one), subjects: subjectsOf(facts),
+          contradictions: contradictionsOf(listed),
         });
       } catch (error) {
         api.logger.warn(`astro-memory: a página não leu a memória: ${String(error)}`);
         respond(false, undefined, { code: "UNAVAILABLE", message: "A memória não está disponível agora." });
       }
     }, { scope: "operator.admin" });
+
+    api.registerGatewayMethod("astro.talks.list", async ({ respond }) => {
+      try {
+        respond(true, { talks: await review.summaries() });
+      } catch (error) {
+        api.logger.warn(`astro-memory: a página não leu os resumos: ${String(error)}`);
+        respond(false, undefined, { code: "UNAVAILABLE", message: "Os resumos das conversas não estão disponíveis agora." });
+      }
+    }, { scope: "operator.admin" });
+
+    // A resposta entra só no resumo. Os factos continuam a sair apenas do que a pessoa disse.
+    api.on("agent_end", async ({ messages }, context) => {
+      if (!context.sessionId) return;
+      const text = lastAssistant(messages);
+      if (!text) return;
+      try {
+        await review.hear(context.sessionId, text, { key: context.sessionKey, role: "assistant" });
+      } catch (error) {
+        api.logger.warn(`astro-memory: não guardei a resposta para o resumo: ${String(error)}`);
+      }
+    });
 
     api.on("before_tool_call", (event, context) => guard.before({
       toolName: event.toolName,
@@ -185,7 +222,7 @@ export default definePluginEntry({
       }
       try {
         await loaded();
-        if (context.sessionId) await review.hear(context.sessionId, hers);
+        if (context.sessionId) await review.hear(context.sessionId, hers, { key: context.sessionKey, role: "user" });
         const parts = await Promise.all([remember(message), noticed(hers, context.runId)]);
         context.toolAuthority.assertActive();
         const prependContext = parts.filter((part) => part !== undefined).join("\n\n");

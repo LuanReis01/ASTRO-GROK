@@ -157,7 +157,7 @@ function Talk({ store, voice, training, enrol, alerts, state }: Parts & { state:
         if (!open || view) show(true);
       }}
     >
-      <ChatList chats={chats} current={view ? undefined : current} open={listOpen} onClose={() => setListOpen(false)} onOpen={go} views={(
+      <ChatList chats={chats} current={view ? undefined : current} open={listOpen} store={store} onClose={() => setListOpen(false)} onOpen={go} views={(
         <div className="views" role="group" aria-label="O que o ASTRO sabe">
           {VIEWS.filter(({ id }) => id !== "today" || !wide).map(({ id, name, icon }) => (
             <button key={id} aria-current={view === id ? "page" : undefined} onClick={() => visit(id)}>
@@ -217,6 +217,25 @@ function Talk({ store, voice, training, enrol, alerts, state }: Parts & { state:
 
 const Icon = ({ path }: { path: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>;
 
+/** Título, resumo e o que a procura no texto encontrou, sem repetir a conversa. */
+function mergeTalks(chats: readonly Chat[], hits: readonly Chat[], wanted: string): Chat[] {
+  const byKey = new Map(chats.map((chat) => [chat.key, chat]));
+  const found: Chat[] = [];
+  const seen = new Set<string>();
+  for (const chat of chats) {
+    if (!matches(chat.title, wanted) && !matches(chat.summary ?? "", wanted)) continue;
+    const hit = hits.find((one) => one.key === chat.key);
+    found.push(hit?.snippet ? { ...chat, snippet: hit.snippet } : chat);
+    seen.add(chat.key);
+  }
+  for (const hit of hits) {
+    if (seen.has(hit.key)) continue;
+    found.push(hit.snippet ? { ...(byKey.get(hit.key) ?? hit), snippet: hit.snippet } : (byKey.get(hit.key) ?? hit));
+    seen.add(hit.key);
+  }
+  return found;
+}
+
 function StartChoice() {
   const [on, setOn] = useState(() => localStorage.getItem(START) === "1");
   return (
@@ -233,10 +252,11 @@ function StartChoice() {
 /** Com poucas conversas, procurar só ocupa espaço. */
 const FEW = 6;
 
-function ChatList({ chats, current, open, onClose, onOpen, views, children }: {
+function ChatList({ chats, current, open, store, onClose, onOpen, views, children }: {
   chats: readonly Chat[];
   current: string | undefined;
   open: boolean;
+  store: Store;
   onClose: () => void;
   onOpen: (key: string | undefined) => void;
   /** Antes da lista, que pode ser comprida. */
@@ -245,7 +265,14 @@ function ChatList({ chats, current, open, onClose, onOpen, views, children }: {
 }) {
   const nav = useRef<HTMLElement>(null);
   const [wanted, setWanted] = useState("");
-  const found = wanted.trim() ? chats.filter(({ title }) => matches(title, wanted)) : chats;
+  const [hits, setHits] = useState<readonly Chat[]>([]);
+  const query = wanted.trim();
+  useEffect(() => {
+    if (!query) { setHits([]); return; }
+    const timer = setTimeout(() => { void store.searchTalks(query).then(setHits, () => setHits([])); }, 250);
+    return () => clearTimeout(timer);
+  }, [query, store]);
+  const found = query ? mergeTalks(chats, hits, query) : chats;
   useEffect(() => {
     if (!open) return;
     nav.current?.focus();
@@ -262,7 +289,7 @@ function ChatList({ chats, current, open, onClose, onOpen, views, children }: {
         <button className="new" onClick={() => onOpen(undefined)}>Nova conversa</button>
         {views}
         <div className="history">
-          {(chats.length > FEW || wanted) && <input type="search" value={wanted} placeholder="Procurar conversa" aria-label="Procurar conversa pelo título" autoComplete="off" onChange={(event) => setWanted(event.target.value)} />}
+          {(chats.length > FEW || wanted) && <input type="search" value={wanted} placeholder="Procurar conversa" aria-label="Procurar conversa" autoComplete="off" onChange={(event) => setWanted(event.target.value)} />}
           {byAge(found).map(([name, some]) => (
             <section key={name} aria-label={name}>
               <h2>{name}</h2>
@@ -274,13 +301,14 @@ function ChatList({ chats, current, open, onClose, onOpen, views, children }: {
                       {chat.busy
                         ? <span className="busy">respondendo</span>
                         : <time dateTime={new Date(chat.time).toISOString()}>{when(chat.time)}</time>}
+                      {(chat.snippet || chat.summary) && <span className="snippet">{chat.snippet || chat.summary}</span>}
                     </button>
                   </li>
                 ))}
               </ul>
             </section>
           ))}
-          {wanted.trim() && !found.length && <p className="quiet" role="status">Nenhuma conversa com esse título.</p>}
+          {query && !found.length && <p className="quiet" role="status">Nenhuma conversa com essas palavras.</p>}
           {!chats.length && <p className="quiet">As conversas aparecem aqui, em todos os seus dispositivos.</p>}
         </div>
         {children}

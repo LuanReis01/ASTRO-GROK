@@ -11,7 +11,7 @@ const LINE = "A minha irmã chama-se Rita e vive em Braga";
 const FOUND = JSON.stringify({ facts: [{ content: "A irmã chama-se Rita", kind: "fact", quote: "minha irmã chama-se Rita" }] });
 
 before(async () => { db = await createTestDatabase(); memory = new Memory({ pool: db.pool }); });
-beforeEach(() => db.pool.query("truncate memory.facts, memory.heard, memory.reviews cascade"));
+beforeEach(() => db.pool.query("truncate memory.facts, memory.heard, memory.reviews, memory.talks cascade"));
 after(() => db?.drop());
 
 const quiet = () => db.pool.query("update memory.heard set said_at = now() - interval '16 minutes'");
@@ -24,7 +24,7 @@ function setup(answer: () => string = () => FOUND) {
 test("espera pelo fim da conversa, guarda o que faltou e não pergunta outra vez", async () => {
   const { asked, review } = setup();
   await memory.remember({ content: "A irmã vive em Braga", source: { type: "user" } });
-  await review.hear("s1", LINE);
+  await review.hear("s1", LINE, { key: "agent:main:familia" });
   assert.equal(await review.run(signal), undefined);
   assert.equal(asked.length, 0);
   await quiet();
@@ -32,7 +32,8 @@ test("espera pelo fim da conversa, guarda o que faltou e não pergunta outra vez
   assert.deepEqual([fact!.content, fact!.source.type, fact!.confidence], ["A irmã chama-se Rita", "assistant", 0.7]);
   const { today, ...rest } = JSON.parse(asked[0]!) as { today: string };
   assert.match(today, /^\d{4}-\d{2}-\d{2}, (?:segunda|terça|quarta|quinta|sexta|sábado|domingo)/);
-  assert.deepEqual(rest, { known: ["A irmã vive em Braga"], messages: [LINE] });
+  assert.deepEqual(rest, { known: ["A irmã vive em Braga"], messages: [LINE], talks: [{ session: "s1", key: "agent:main:familia", lines: [LINE] }] });
+  assert.match((await review.summaries())[0]!.summary, /irmã/);
   assert.equal(fact!.validUntil, null);
   assert.equal(await waiting(), 0);
   assert.equal(await review.run(signal), undefined);
@@ -44,6 +45,20 @@ test("guarda até quando vale, se a pessoa o disse", async () => {
   await review.hear("s1", "Olha que eu estou no Porto até sexta");
   await quiet();
   assert.equal((await review.run(signal))![0]!.validUntil, "2099-01-02");
+});
+
+test("a resposta do ASTRO entra no resumo e não nos factos", async () => {
+  const { asked, review } = setup(() => JSON.stringify({ facts: [], summaries: [{ session: "s1", text: "Falou da irmã Rita, que vive em Braga." }] }));
+  await review.hear("s1", "A resposta sozinha não conta", { role: "assistant" });
+  assert.equal(await waiting(), 0);
+  await review.hear("s1", LINE, { key: "agent:main:familia" });
+  await review.hear("s1", "Anotei que a sua irmã se chama Rita.", { key: "agent:main:familia", role: "assistant" });
+  await quiet();
+  await review.run(signal);
+  const body = JSON.parse(asked[0]!) as { messages: string[]; talks: Array<{ lines: string[] }> };
+  assert.deepEqual(body.messages, [LINE]);
+  assert.deepEqual(body.talks[0]!.lines, [LINE, "ASTRO: Anotei que a sua irmã se chama Rita."]);
+  assert.equal((await review.summaries())[0]!.summary, "Falou da irmã Rita, que vive em Braga.");
 });
 
 test("não gasta pedidos com conversas sem conteúdo nem com textos colados", async () => {

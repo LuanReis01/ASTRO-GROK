@@ -3,6 +3,7 @@ export { eraseOwn, readOwn, writeCopy } from "./own.ts";
 export { createExposure } from "./exposure.ts";
 export { mentions, Procedures, type Procedure } from "./procedures.ts";
 export { subjectsOf, type Subject } from "./subjects.ts";
+export { contradictionsOf, type Clash } from "./contradict.ts";
 export { migrate } from "./migrate.ts";
 export {
   isDay, isPast, Memory, RERANKED, type Embedder, type Fact, type Kind, type NewFact, type Reranker, type Saved, type SearchReply, type Source, type SourceType,

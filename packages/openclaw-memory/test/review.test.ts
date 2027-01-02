@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFacts } from "../src/review.ts";
+import { readFacts, readSummaries } from "../src/review.ts";
 
 const said = ["A minha irmã chama-se  Rita e vive em Braga", "a senha do wifi é gato123"];
 const answer = (...facts: object[]) => `Aqui está:\n\`\`\`json\n${JSON.stringify({ facts })}\n\`\`\``;
@@ -28,4 +28,12 @@ test("aceita um prazo só se for um dia do calendário", () => {
 test("uma resposta sem JSON é um erro, e uma lista vazia não", () => {
   assert.deepEqual(readFacts('{"facts":[]}', said), []);
   for (const bad of ["não sei", "{}", '{"facts":1}']) assert.throws(() => readFacts(bad, said), bad);
+});
+
+test("o resumo só fica se for da conversa revista e não trouxer senha", () => {
+  const sessions = new Set(["s1"]);
+  assert.deepEqual(readSummaries('{"facts":[],"summaries":[{"session":"s1","text":"Falou da irmã Rita em Braga."}]}', sessions),
+    [{ session: "s1", text: "Falou da irmã Rita em Braga." }]);
+  assert.deepEqual(readSummaries('{"facts":[],"summaries":[{"session":"outra","text":"Falou da irmã Rita em Braga."}]}', sessions), []);
+  assert.deepEqual(readSummaries('{"facts":[],"summaries":[{"session":"s1","text":"A senha do wifi é gato123"}]}', sessions), []);
 });

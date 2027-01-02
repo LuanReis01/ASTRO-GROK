@@ -34,6 +34,18 @@ export function MemoryView({ store, online, pin }: Access) {
         </div>
       )}
       {notice && <p role="status">{notice}</p>}
+      {!wanted && (data.contradictions?.length ?? 0) > 0 && (
+        <section aria-label="Contradições">
+          <h2>Contradições <span className="quiet">{data.contradictions!.length}</span></h2>
+          <p className="quiet">Estas duas lembranças não podem ser as duas verdade. Corrija ou esqueça uma delas. Esquecer pede o PIN.</p>
+          <ul className="rows">{data.contradictions!.map((clash) => {
+            const left = data.facts.find((fact) => fact.id === clash.a);
+            const right = data.facts.find((fact) => fact.id === clash.b);
+            if (!left || !right) return null;
+            return <li key={`${clash.a}-${clash.b}`}><p className="what">{left.content}</p><p className="what">{right.content}</p><p className="quiet">{clash.why}</p></li>;
+          })}</ul>
+        </section>
+      )}
       {wanted && facts.length + procedures.length + ready.length === 0 && <p className="quiet">Nada com essas palavras.</p>}
       {asMap && data.facts.length > 1 ? <MemoryMap facts={data.facts} subjects={data.subjects} wanted={wanted} row={(fact) => <FactRow key={fact.id} fact={fact} {...shared} />} /> : KINDS.map(([kind, name]) => {
         const some = facts.filter((fact) => fact.kind === kind);

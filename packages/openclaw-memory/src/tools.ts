@@ -1,4 +1,4 @@
-import { isPast, type Fact, type Memory, type NewFact, type Saved, type Source } from "@astro/memory";
+import { contradictionsOf, isPast, type Fact, type Memory, type NewFact, type Saved, type Source } from "@astro/memory";
 import { consumeApproval, keepUndo } from "@astro/policy";
 import type { Exposure } from "./guard.ts";
 
@@ -100,7 +100,9 @@ export function createTools(memory: Memory, exposure: Exposure, session: ToolSes
         // Uma preferência muda como ele responde: sem provas de que foi a pessoa, fica só como um facto.
         const saved = await memory.remember({ content, kind: source.type === "external" && origin === "user" ? "fact" : kind, source, confidence, validUntil: valid_until || undefined } as NewFact);
         undoable("guardar na memória", saved);
-        return { saved: present(saved.fact) };
+        const clashes = contradictionsOf((await memory.list()).facts.map((fact) => ({ ...fact, past: isPast(fact.validUntil) })))
+          .filter(({ a, b }) => a === saved.fact.id || b === saved.fact.id);
+        return { saved: present(saved.fact), ...(clashes.length ? { contradictions: clashes } : {}) };
       }),
 
     tool("astro_memory_correct", "Corrigir a memória",

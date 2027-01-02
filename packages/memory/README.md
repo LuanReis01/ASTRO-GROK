@@ -11,6 +11,7 @@ Guarda factos, preferências e projetos numa base PostgreSQL do ASTRO e encontra
 - Conteúdo externo nunca é gravado como preferência. A própria base recusa.
 - Esquecer apaga da base todas as versões do facto. As cópias de segurança antigas mantêm-no até expirarem.
 - Se o modelo de significado falhar, o facto é guardado na mesma e a pesquisa continua só por texto (`mode: "text"`). Se falhar o de reordenação, fica a ordem da pesquisa.
+- Duas memórias ativas que não podem ser as duas verdade são detetadas e mostradas. Não se corrigem nem se apagam sozinhas.
 
 ## Preparar
 
