@@ -21,6 +21,8 @@ import { byAge, matches } from "./panel.ts";
 import { Today, useWide } from "./Today.tsx";
 import { Timers } from "./Timers.tsx";
 import { when } from "./words.ts";
+import { Cues, useSpokenCues } from "./Cues.tsx";
+import { LAYOUT_NAME, LAYOUTS, readLayout, writeLayout, type Layout } from "./cues.ts";
 
 /** Guardado só nesta janela: ao recarregar fica como estava. */
 const OPEN = "astro.conversas";
@@ -86,6 +88,8 @@ function Talk({ store, voice, training, enrol, alerts, state }: Parts & { state:
   const later = safety?.later.length ?? 0;
   const online = link.kind === "online";
   const title = current ? chats.find((c) => c.key === current)?.title ?? "Conversa" : "Nova conversa";
+  const lit = useSpokenCues(voice);
+  const widgets = open && wide;
 
   const show = (next: boolean) => {
     setOpen(next);
@@ -172,6 +176,7 @@ function Talk({ store, voice, training, enrol, alerts, state }: Parts & { state:
         </div>
         {!safety?.stopped && <button className="halt" disabled={!online} onClick={() => { setListOpen(false); void store.stopAll(); }}>Parar tudo</button>}
         <StartChoice />
+        <IslandChoice />
         <AlertsSwitch alerts={alerts} online={online} />
       </ChatList>
       {/* Fechada, a conversa fica escondida e não desmontada, para não se perder o que se estava a escrever. */}
@@ -201,7 +206,8 @@ function Talk({ store, voice, training, enrol, alerts, state }: Parts & { state:
         {!open && banners}
         <Timers store={store} state={state} />
         <VoiceBar voice={voice} alone={!open} busy={state.run !== undefined} />
-        {open && wide && <div className="widgets"><Today store={store} online={online} pin={safety?.pin ?? true} later={later} go={visit} shown={view} /></div>}
+        <Cues store={store} voice={voice} online={online} widgets={widgets} />
+        {widgets && <div className="widgets"><Today store={store} online={online} pin={safety?.pin ?? true} later={later} go={visit} shown={view} lit={lit} /></div>}
         {!open && <FreshlyMade store={store} state={state} />}
         {!open && needs}
         {!open && (
@@ -216,6 +222,24 @@ function Talk({ store, voice, training, enrol, alerts, state }: Parts & { state:
 }
 
 const Icon = ({ path }: { path: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>;
+
+function IslandChoice() {
+  const [layout, setLayout] = useState<Layout>(() => readLayout());
+  return (
+    <fieldset className="island-choice">
+      <legend>Ilha no PC</legend>
+      {LAYOUTS.map((id) => (
+        <label key={id}>
+          <input type="radio" name="ilha" checked={layout === id} onChange={() => {
+            setLayout(id);
+            writeLayout(id);
+            dispatchEvent(new Event("astro-ilha"));
+          }} />{LAYOUT_NAME[id]}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 function StartChoice() {
   const [on, setOn] = useState(() => localStorage.getItem(START) === "1");

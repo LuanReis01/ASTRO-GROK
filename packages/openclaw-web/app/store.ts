@@ -826,7 +826,7 @@ export class Store {
   times(times: { sent: number; text: number; sound: number }): void { this.#connection.request("astro.voice.times", times).catch(() => {}); }
 
   /** O que se vê no topo do ecrã do PC. Se falhar, a mudança seguinte corrige. */
-  showOnPc(shown: { mode: string; text: string }): void { this.#connection.request("astro.island.put", shown).catch(() => {}); }
+  showOnPc(shown: { mode: string; text: string; layout?: string; day?: string }): void { this.#connection.request("astro.island.put", shown).catch(() => {}); }
 
   /** O ASTRO a dizer este texto. O som vai chegando. */
   async speak(text: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array>> {

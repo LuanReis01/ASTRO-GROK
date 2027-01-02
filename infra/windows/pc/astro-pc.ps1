@@ -453,6 +453,19 @@ namespace Astro {
       }
       return new Dictionary<string, string>(vistos);
     }
+    /// Os nomes que se souberem dentro do tempo. Em fios próprios: os do .NET são os mesmos com que o agente fala com o ASTRO, e com muitos aparelhos ele ficava à espera.
+    public static Dictionary<string, string> Nomes(string[] ips, int ms) {
+      var nomes = new ConcurrentDictionary<string, string>();
+      var todas = new List<Thread>();
+      var fim = DateTime.UtcNow.AddMilliseconds(ms);
+      foreach (string um in ips) {
+        string ip = um;
+        var t = new Thread(() => { try { string n = Dns.GetHostEntry(ip).HostName; if (!String.IsNullOrEmpty(n) && n != ip) nomes[ip] = n.Split('.')[0]; } catch (Exception) { } }, 262144);
+        t.IsBackground = true; t.Start(); todas.Add(t);
+      }
+      foreach (var t in todas) t.Join(Math.Max(1, (int)(fim - DateTime.UtcNow).TotalMilliseconds));
+      return new Dictionary<string, string>(nomes);
+    }
   }
 }
 '@
@@ -525,20 +538,6 @@ function Get-Apresentacoes([string]$Meu, [string[]]$Vivos) {
   $lidas
 }
 
-function Get-Nomes([string[]]$Ips) {
-  $pedidos = @{}
-  foreach ($ip in $Ips) { $pedidos[$ip] = [Net.Dns]::GetHostEntryAsync($ip) }
-  $limite = [DateTime]::UtcNow.AddSeconds(6)
-  $nomes = @{}
-  foreach ($ip in $Ips) {
-    try {
-      $falta = [int][math]::Max(1, ($limite - [DateTime]::UtcNow).TotalMilliseconds)
-      if ($pedidos[$ip].Wait($falta)) { $nome = $pedidos[$ip].Result.HostName; if ($nome -and $nome -ne $ip) { $nomes[$ip] = ($nome -split '\.')[0] } }
-    } catch { continue }
-  }
-  $nomes
-}
-
 # O que o router diz da ligação à internet, pela interface normalizada (UPnP IGD). Não pede senha, e aqui só se lê.
 function Get-EstadoRouter($Apresentacao, [string]$Ip) {
   foreach ($servico in $Apresentacao.Xml.SelectNodes("//*[local-name()='service']")) {
@@ -571,11 +570,11 @@ function Get-RedeDeCasa([string]$Casa) {
   $vivos = [Astro.Rede]::Perguntar($rede.Placa, [string[]]@(Get-Vizinhanca $rede))
   $vivos[$rede.Router] = $Casa
   $ips = [string[]]@($vivos.Keys)
-  $nomes = Get-Nomes $ips
+  $nomes = [Astro.Rede]::Nomes($ips, 6000)
   $falam = Get-Apresentacoes $rede.Meu $ips
   $todos = @(foreach ($ip in $ips) {
     $um = [ordered]@{ ip = $ip; mac = $vivos[$ip] }
-    if ($nomes[$ip]) { $um.name = $nomes[$ip] }
+    if ($nomes.ContainsKey($ip)) { $um.name = $nomes[$ip] }
     if ($falam[$ip]) {
       $nome = $falam[$ip].Xml.SelectSingleNode("//*[local-name()='device']/*[local-name()='friendlyName']")
       $modelo = $falam[$ip].Xml.SelectSingleNode("//*[local-name()='device']/*[local-name()='modelName']")
@@ -608,7 +607,7 @@ function Invoke-Rede($P) {
     Initialize-Rede
     $quem = [PowerShell]::Create()
     $guiao = "`$ErrorActionPreference = 'Stop'; Set-StrictMode -Version 2; Add-Type -AssemblyName System.Net.Http; `$Utf8 = New-Object Text.UTF8Encoding `$false`n"
-    foreach ($nome in 'Get-Redes', 'Get-Vizinhanca', 'Get-Apresentacoes', 'Get-Nomes', 'Get-EstadoRouter', 'Get-RedeDeCasa') { $guiao += "function $nome {$((Get-Item "function:$nome").Definition)}`n" }
+    foreach ($nome in 'Get-Redes', 'Get-Vizinhanca', 'Get-Apresentacoes', 'Get-EstadoRouter', 'Get-RedeDeCasa') { $guiao += "function $nome {$((Get-Item "function:$nome").Definition)}`n" }
     $null = $quem.AddScript("param(`$Casa)`n$guiao`nGet-RedeDeCasa `$Casa").AddArgument($casa)
     $script:Olhar = @{ Quem = $quem; Vez = $quem.BeginInvoke() }
   }
@@ -1202,13 +1201,17 @@ namespace Astro {
       <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="5" Direction="270" Opacity="0.5" Color="Black"/></Border.Effect>
     </Border>
     <Border Margin="28,12,28,32" CornerRadius="32" Background="#070506" BorderBrush="#2A2220" BorderThickness="1" Padding="7,6,26,6" MinHeight="64">
-      <StackPanel Orientation="Horizontal">
-        <Image x:Name="Eclipse" Width="50" Height="50" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality">
-          <Image.Clip><EllipseGeometry Center="25,25" RadiusX="25" RadiusY="25"/></Image.Clip>
-          <Image.RenderTransform><TransformGroup><ScaleTransform x:Name="Escala"/><RotateTransform x:Name="Volta"/></TransformGroup></Image.RenderTransform>
-        </Image>
-        <TextBlock x:Name="Texto" Margin="13,0,0,1" VerticalAlignment="Center" MaxWidth="400" MaxHeight="42" LineHeight="21" LineStackingStrategy="BlockLineHeight"
-          FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="15" Foreground="#F6F1EE" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+      <StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <Image x:Name="Eclipse" Width="50" Height="50" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality">
+            <Image.Clip><EllipseGeometry Center="25,25" RadiusX="25" RadiusY="25"/></Image.Clip>
+            <Image.RenderTransform><TransformGroup><ScaleTransform x:Name="Escala"/><RotateTransform x:Name="Volta"/></TransformGroup></Image.RenderTransform>
+          </Image>
+          <TextBlock x:Name="Texto" Margin="13,0,0,1" VerticalAlignment="Center" MaxWidth="400" MaxHeight="42" LineHeight="21" LineStackingStrategy="BlockLineHeight"
+            FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="15" Foreground="#F6F1EE" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <TextBlock x:Name="Dia" Margin="63,4,8,2" MaxWidth="420" MaxHeight="63" LineHeight="21" LineStackingStrategy="BlockLineHeight" Visibility="Collapsed"
+          FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="#B5A7A3" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
       </StackPanel>
     </Border>
   </Grid>
@@ -1228,8 +1231,8 @@ namespace Astro {
       $this.Left = $area.Left + ($area.Width - $this.ActualWidth) / 2
       $this.Top = $area.Top
     })
-  @{ Janela = $janela; Punho = $punho; Tudo = $janela.FindName('Tudo'); Eclipse = $janela.FindName('Eclipse'); Texto = $janela.FindName('Texto')
-    Escala = $janela.FindName('Escala'); Volta = $janela.FindName('Volta'); Modo = ''; Esconder = $null; Fechar = $null }
+  @{ Janela = $janela; Punho = $punho; Tudo = $janela.FindName('Tudo'); Eclipse = $janela.FindName('Eclipse'); Texto = $janela.FindName('Texto'); Dia = $janela.FindName('Dia')
+    Escala = $janela.FindName('Escala'); Volta = $janela.FindName('Volta'); Modo = ''; Forma = 'compact'; Esconder = $null; Fechar = $null }
 }
 
 function New-Movimento([double]$De, [double]$Ate, [int]$Ms, [switch]$Vaivem, [switch]$Sempre) {
@@ -1239,7 +1242,7 @@ function New-Movimento([double]$De, [double]$Ate, [int]$Ms, [switch]$Vaivem, [sw
   $um
 }
 
-function Set-Ilha($Ilha, [string]$Modo, [string]$Texto) {
+function Set-Ilha($Ilha, [string]$Modo, [string]$Texto, [string]$Forma = 'compact', [string]$Dia = '') {
   $agora = [DateTime]::UtcNow
   if (-not $Modo -or [Astro.Topo]::Ocupado()) {
     # A resposta fica o tempo de se acabar de ler.
@@ -1247,8 +1250,14 @@ function Set-Ilha($Ilha, [string]$Modo, [string]$Texto) {
     return
   }
   $Ilha.Esconder = $null
+  if ($Forma -cnotin 'compact', 'talk', 'day') { $Forma = 'compact' }
   $Ilha.Texto.Text = $Texto
   $Ilha.Texto.Opacity = $(if ($Modo -ceq 'thinking') { 0.72 } else { 1 })
+  $Ilha.Texto.MaxWidth = $(if ($Forma -ceq 'talk') { 520 } elseif ($Forma -ceq 'day') { 440 } else { 400 })
+  $Ilha.Texto.MaxHeight = $(if ($Forma -ceq 'talk') { 84 } else { 42 })
+  $Ilha.Dia.Text = $Dia
+  $Ilha.Dia.Visibility = $(if ($Forma -ceq 'day' -and $Dia) { 'Visible' } else { 'Collapsed' })
+  $Ilha.Forma = $Forma
   if ($Modo -ceq $Ilha.Modo) { return }
   $fundo = [Windows.UIElement]::OpacityProperty
   if (-not $Ilha.Modo) {
@@ -1292,7 +1301,7 @@ function Step-Ilha($E) {
         $veio = [Text.Encoding]::UTF8.GetString($resposta.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()) | ConvertFrom-Json
       } finally { $resposta.Dispose() }
       $E.V = [string]$veio.v; $E.Falhas = 0
-      Set-Ilha $E.Ilha ([string]$veio.mode) ([string]$veio.text)
+      Set-Ilha $E.Ilha ([string]$veio.mode) ([string]$veio.text) ([string]$veio.layout) ([string]$veio.day)
     } catch {
       # Sem rede, com o ASTRO a reiniciar ou por atualizar.
       $E.Falhas = [math]::Min(5, $E.Falhas + 1)

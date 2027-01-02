@@ -4,7 +4,8 @@ import runtime from "../../../infra/host/runtime/package.json" with { type: "jso
 const TODAY = [
   "conversa por texto e voz, em português do Brasil, com a palavra de ativação \"ASTRO\" (openWakeWord), Whisper/sherpa-onnx e voz própria na VM",
   "página web instalável no iPhone e no PC, com histórico partilhado, autorizações e avisos (Web Push)",
-  "painel na página, ao lado do eclipse, com barra lateral, histórico por dias com procura, quadros de agenda (com o Google Calendar), tarefas e avisos, e o estado da voz por palavras; pode ser a tela inicial de cada aparelho",
+  "painel na página, ao lado do eclipse, com barra lateral, histórico por dias com procura, quadros de tempo, agenda (com o Google Calendar), tarefas, avisos, temporizadores, casa e música, e o estado da voz por palavras; pode ser a tela inicial de cada aparelho",
+  "cartões de tempo, agenda, tarefas e notícias no ecrã, no momento da frase que o ASTRO está dizendo",
   "memória em PostgreSQL com pgvector: fatos com origem, data e prazo de validade, preferências, revisão da conversa e procedimentos ensinados (passos, o que saber, como tem de ficar e exemplos), que os trabalhos longos também seguem", "mapa da memória na página, com as lembranças ligadas por assunto", "cópia da memória no PC em Markdown, que abre no Obsidian com as notas ligadas por assunto, e exportar ou apagar tudo na página",
   "seis procedimentos que já vêm feitos: rever a semana, preparar uma viagem, rever um contrato, analisar uma planilha, estudar um tema e fazer uma reclamação",
   "agenda: lembretes, tarefas agendadas e resumo da manhã",
@@ -21,7 +22,7 @@ const TODAY = [
   "diário do que fez e avisou, pedido por voz (\"o que você fez enquanto eu dormia?\") ou visto na página",
   "mensagem de WhatsApp escrita e pronta na página, que a pessoa abre e envia; enviar sozinho fica de fora, porque o WhatsApp bloqueia contas por isso",
   "cotação e conversão de moedas, sem conta nem chave", "temporizadores à vista na página, a contar para trás",
-  "uma ilha no topo da tela do PC com o que ouve e responde",
+  "uma ilha no topo da tela do PC com o que ouve e responde, nas formas compacta, conversa e meu dia",
   "ver a tela do PC a pedido, sem clicar nem escrever",
   "agir no PC com Windows, sem clicar nem escrever nas aplicações: abrir, fechar e arrumar janelas, volume, procurar e mover arquivos, ler de lá PDF, Word, Excel e fotos, guardar lá os documentos que faz, tarefas autorizadas e saúde do PC", "dizer que música ou vídeo está tocando no PC, e ler, resumir ou traduzir o texto que a pessoa copiou",
   "Google Calendar (ver, marcar, mudar e cancelar) e Gmail, com autorização antes de enviar, anexos lidos e enviados, e triagem do e-mail todas as manhãs, com respostas prontas, e aviso quando chega um e-mail de alguém ou com um assunto",

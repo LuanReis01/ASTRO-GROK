@@ -29,7 +29,7 @@ Se mudares de router, ou se instalaste fora de casa: já em casa, menu Iniciar, 
 
 ## A ilha no topo do ecrã
 
-Quando falas com o ASTRO e a janela dele não está à frente, aparece em cima, ao centro, o que ele ouviu e o que responde. Os cliques passam através dela. Para a tirar, diz "esconde a ilha"; para voltar, "mostra a ilha". Para a veres sem falar:
+Quando falas com o ASTRO e a janela dele não está à frente, aparece em cima, ao centro, o que ele ouviu e o que responde. Os cliques passam através dela. Na página, em Conversas, escolhes a forma: compacta, conversa ou o meu dia. Para a tirar, diz "esconde a ilha"; para voltar, "mostra a ilha". Para a veres sem falar:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\ASTRO\pc\astro-pc.ps1" -VerIlha

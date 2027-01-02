@@ -76,6 +76,24 @@ export default definePluginEntry({
       respond(true, {});
     }, { scope: "operator.admin" });
 
+    // O que está a tocar, só para o widget. Não passa pelo modelo e não marca a conversa.
+    api.registerGatewayMethod("astro.pc.playing.get", async ({ respond }) => {
+      if (!hub.online) return respond(true, { online: false, media: [] });
+      try {
+        const result = await hub.call("playing", {}, 20_000) as { media?: unknown };
+        const media = Array.isArray(result?.media) ? result.media.flatMap((one) => {
+          if (!one || typeof one !== "object") return [];
+          const { app, playing, title, artist } = one as Record<string, unknown>;
+          if (typeof title !== "string" || !title.trim()) return [];
+          return [{ app: typeof app === "string" ? app : "", playing: playing === true, title: title.trim().slice(0, 200), ...(typeof artist === "string" && artist.trim() ? { artist: artist.trim().slice(0, 200) } : {}) }];
+        }) : [];
+        respond(true, { online: true, media });
+      } catch (error) {
+        api.logger.warn(`astro-pc: música: ${String(error)}`);
+        respond(true, { online: hub.online, media: [], problem: true });
+      }
+    }, { scope: "operator.admin" });
+
     api.registerTool({
       contextVersion: 2,
       create({ senderIsOwner, sessionId, sessionKey, runId, assertInvocationCurrent }) {

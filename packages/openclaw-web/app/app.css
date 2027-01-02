@@ -72,6 +72,10 @@ svg .solid { fill: currentColor; }
 .history input { width: 100%; min-height: 44px; margin-top: .75rem; padding: 0 .875rem; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; font-size: 1rem; }
 .start { display: flex; align-items: center; gap: .75rem; min-height: 44px; padding: 0 .5rem; cursor: pointer; }
 .start input { width: 20px; height: 20px; margin: 0; accent-color: var(--ember); }
+.island-choice { margin: 0; padding: .5rem .5rem 0; border: 0; border-top: 1px solid var(--line); }
+.island-choice legend { padding: .5rem 0 .25rem; color: var(--soft); font-size: .8125rem; font-weight: 600; }
+.island-choice label { display: flex; align-items: center; gap: .75rem; min-height: 44px; cursor: pointer; }
+.island-choice input { width: 20px; height: 20px; margin: 0; accent-color: var(--ember); }
 .alerts { padding: .75rem .5rem 0; border-top: 1px solid var(--line); font-size: .875rem; }
 .chats .alerts .quiet { padding: 0; }
 .alerts button { width: 100%; }
@@ -215,6 +219,11 @@ header h1 { flex: 1; min-width: 0; font-size: 1rem; font-weight: 600; overflow: 
 .widget li { padding: .375rem 0; }
 .widget li .problem { font-size: .875rem; }
 .widget li.line { padding: 0; }
+.widget.lit { border-color: var(--ember); }
+.cues { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; padding: .5rem 1rem 0; }
+.cue { min-width: min(100%, 14rem); max-width: 18rem; padding: .5rem .875rem .75rem; background: var(--raised); border: 1px solid var(--ember); border-radius: 12px; text-align: left; }
+.cue h2 { font-size: .8125rem; color: var(--soft); font-weight: 600; margin-bottom: .25rem; }
+.cue ul { display: flex; flex-direction: column; gap: .25rem; }
 
 /* Escrever */
 .composer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; width: 100%; max-width: 44rem; margin: 0 auto; padding: .5rem 1rem max(1rem, env(safe-area-inset-bottom)); }
@@ -240,7 +249,9 @@ header h1 { flex: 1; min-width: 0; font-size: 1rem; font-weight: 600; overflow: 
 @media (max-width: 47.99rem) {
   .stage { padding-top: env(safe-area-inset-top); }
   .side { top: calc(env(safe-area-inset-top) + .5rem); left: .25rem; translate: none; }
-  .talk:not(.open) .timers { padding-top: 3.5rem; }
+  .talk:not(.open) .timers, .talk:not(.open) .cues { padding-top: 3.5rem; }
+  .talk.open .cues { padding: .25rem .5rem; }
+  .talk.open .cue { max-width: none; }
   .stage:has(.banner) .timers { padding-top: .5rem; }
   .stage:has(.banner) .side { position: static; order: -1; align-self: flex-start; }
   .talk.open { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
@@ -255,7 +266,7 @@ header h1 { flex: 1; min-width: 0; font-size: 1rem; font-weight: 600; overflow: 
 
 /* Com o teclado aberto há pouco espaço: fica para o que se escreve e se lê. */
 .typing .composer { padding-bottom: .5rem; }
-.typing .talk:not(.open) > .stage > :is(.side, .ear, .timers) { display: none; }
+  .typing .talk:not(.open) > .stage > :is(.side, .ear, .timers, .cues) { display: none; }
 .typing .needs { padding-top: max(1rem, env(safe-area-inset-top)); max-height: 100%; padding-bottom: 1rem; }
 @media (max-width: 47.99rem) {
   .typing .talk.open > .stage { display: none; }

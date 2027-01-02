@@ -31,6 +31,7 @@ describe("notícias guardadas", () => {
     assert.equal((await news.unmentioned("r1", at("09:01")))?.length, 1);
     assert.equal((await news.unmentioned("r1", at("09:01")))?.length, 1);
     assert.equal(await news.unmentioned("r2", at("09:02")), undefined);
+    assert.equal((await news.today(at("09:02")))?.[0]?.stories[0]?.title, "Ganhou", "o painel lê as de hoje sem as marcar como ditas");
   });
 
   test("não repete temas, tem limite e deixa de seguir", async () => {
